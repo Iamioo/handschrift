@@ -178,6 +178,7 @@ function build() {
       <p class="muted small">Schick eine leere Seite aus Notability oder GoodNotes, egal ob liniert, kariert oder mit Punkten. Eine KI vermisst Linienabstand, Ränder und Farben, und Spickr schreibt danach auf genau dieses Papier. Die Funktion ist neu und kann noch danebenliegen.</p>
       <div class="pp-preview"><canvas id="pp-canvas" width="150" height="194"></canvas><dl class="fs-values" id="pp-values"></dl></div>
       <p class="muted small" id="pp-empty">Noch kein eigenes Blatt.</p>
+      <button type="button" class="linkish fs-del" id="pp-delete">Blatt löschen</button>
     </div>
     <ol class="fs-steps">
       <li>
@@ -202,12 +203,15 @@ function build() {
         <textarea id="pp-answer" rows="4" placeholder="Die ganze Antwort der KI hier einfügen"></textarea>
         <div class="row tight">
           <button type="button" class="paste-btn" id="pp-paste">Einfügen</button>
-          <button type="button" class="primary" id="pp-apply">Übernehmen</button>
-          <button type="button" id="pp-delete">Blatt löschen</button>
         </div>
       </li>
-    </ol>
-    <p class="fs-status small" id="pp-status" role="status"></p>`;
+      <li>
+        <b>Übernehmen</b>
+        <span class="muted small">Spickr liest die Maße aus der Antwort und wählt unter „Blatt“ dein eigenes Papier.</span>
+        <p class="fs-status small" id="pp-status" role="status"></p>
+        <button type="button" class="primary fs-done" id="pp-apply">Übernehmen und schließen</button>
+      </li>
+    </ol>`;
   document.body.append(dlg);
 
   const status = (t, err) => { el('pp-status').textContent = t; el('pp-status').classList.toggle('err', !!err); };
@@ -245,23 +249,32 @@ function build() {
   el('pp-paste').addEventListener('click', async () => {
     try {
       el('pp-answer').value = await navigator.clipboard.readText();
-      status('Eingefügt. Tippe auf „Übernehmen“.');
+      syncDone();
+      status('Eingefügt. Jetzt unten auf „Übernehmen und schließen“ tippen.');
     } catch {
       status('Kein Zugriff auf die Zwischenablage. Füge den Text mit langem Tippen ins Feld ein.', true);
     }
   });
 
+  // Schritt 4: Antwort übernehmen und das Fenster schließen. Ohne neue Antwort schließt der Knopf nur.
   el('pp-apply').addEventListener('click', () => {
+    const raw = el('pp-answer').value.trim();
+    if (!raw) {
+      if (ctx.get()) { dlg.close(); return; }
+      status('Füg zuerst in Schritt 3 die Antwort der KI ein.', true);
+      el('pp-answer').focus();
+      return;
+    }
     try {
-      const p = parsePaper(el('pp-answer').value);
+      const p = parsePaper(raw);
       el('pp-answer').value = '';
       ctx.onSave(p);
-      fill();
-      status('Übernommen. Unter „Blatt“ ist jetzt „Eigenes“ ausgewählt.');
+      dlg.close();
     } catch (err) {
       status(err.message || String(err), true);
     }
   });
+  el('pp-answer').addEventListener('input', () => syncDone());
 
   el('pp-delete').addEventListener('click', () => {
     if (!ctx.get()) return;
@@ -297,6 +310,7 @@ function fill() {
   el('pp-empty').hidden = !!p;
   dlg.querySelector('.pp-preview').hidden = !p;
   el('pp-delete').hidden = !p;
+  syncDone();
   if (!p) return;
   drawPreview(p);
   const dl = el('pp-values');
@@ -314,6 +328,10 @@ function fill() {
     d.querySelector('dd').textContent = v;
     dl.append(d);
   }
+}
+
+function syncDone() {
+  el('pp-apply').textContent = !el('pp-answer').value.trim() && ctx.get() ? 'Fertig' : 'Übernehmen und schließen';
 }
 
 // get: () => gespeichertes Blatt oder null. onSave(blatt oder null).
