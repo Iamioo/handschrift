@@ -169,3 +169,11 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .auth:empty { display: none; }
 .auth-email { font-size: 14px; color: var(--muted); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auth-error { font-size: 14px; color: var(--warn); }
+
+.legal { -webkit-user-select: text; user-select: text; }
+.legal main { max-width: 760px; }
+.legal h1 { margin: 0 0 4px; }
+.legal h2 { margin-top: 20px; font-size: 18px; }
+.legal a { color: var(--accent); }
+.site-footer { text-align: center; padding: 8px 16px 24px; }
+.site-footer a { color: var(--muted); margin: 0 8px; }
