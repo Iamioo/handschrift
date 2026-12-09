@@ -1,39 +1,50 @@
-// Anmeldung oben rechts. Läuft getrennt von app.js: Fehlt die API (z. B. beim lokalen
-// Python-Server) oder ist keine Client-ID eingetragen, bleibt der Bereich einfach leer.
+// Anmeldung und Profil oben rechts. Fehlt die API (z. B. beim lokalen Python-Server)
+// oder ist keine Client-ID eingetragen, bleibt der Bereich leer und Exporte sind frei.
 
-// OAuth-Client-ID aus der Google Cloud Console hier eintragen. Sie ist nicht geheim.
+// OAuth-Client-ID aus der Google Cloud Console. Sie ist nicht geheim.
 export const GOOGLE_CLIENT_ID = '361344395322-op1irc0kat6jo28cjsok1ijlgne6ngk6.apps.googleusercontent.com';
 
 const box = document.getElementById('auth');
+let me = null;          // Antwort von /api/me, solange angemeldet
+let apiOnline = false;  // false: keine API erreichbar, dann gibt es keine Grenze
 
 async function api(path, body) {
   const res = await fetch(path, body === undefined
     ? { credentials: 'same-origin' }
     : { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status);
+  if (!res.ok) {
+    const err = new Error(data.error || 'Fehler ' + res.status);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
   return data;
 }
 
-function showUser(me) {
+function usesText(u) {
+  if (u.unlimited) return 'Unbegrenzt';
+  return u.bonus > 0 ? `${u.freeLeft} + ${u.bonus} Bonus` : `${u.freeLeft} von ${u.freePerDay}`;
+}
+
+/* ---------- Kopfzeile ---------- */
+
+function showUser(u) {
+  me = u;
   box.replaceChildren();
-  const info = document.createElement('span');
-  info.className = 'auth-email';
-  info.textContent = me.email || 'Angemeldet';
-  info.title = `Noch ${me.remaining} kostenlose Versuche`;
-  const out = document.createElement('button');
-  out.textContent = 'Abmelden';
-  out.addEventListener('click', async () => {
-    out.disabled = true;
-    try {
-      await api('/api/logout', {});
-      if (window.google) google.accounts.id.disableAutoSelect();
-      showLogin();
-    } catch {
-      out.disabled = false;
-    }
-  });
-  box.append(info, out);
+  const btn = document.createElement('button');
+  btn.className = 'auth-profile';
+  const name = document.createElement('span');
+  name.className = 'auth-name';
+  name.textContent = u.username || u.email || 'Profil';
+  const uses = document.createElement('span');
+  uses.className = 'auth-uses';
+  uses.textContent = usesText(u);
+  uses.title = 'Verbleibende Versuche heute';
+  btn.append(name, uses);
+  btn.addEventListener('click', openProfile);
+  box.append(btn);
+  if (dialog && dialog.open) fillProfile();
 }
 
 function loadGis() {
@@ -49,6 +60,7 @@ function loadGis() {
 }
 
 async function showLogin(message) {
+  me = null;
   box.replaceChildren();
   if (!GOOGLE_CLIENT_ID) return;
   try {
@@ -81,15 +93,120 @@ async function onGoogleCredential(response) {
   }
 }
 
+/* ---------- Profil ---------- */
+
+let dialog = null;
+
+function buildDialog() {
+  dialog = document.createElement('dialog');
+  dialog.className = 'profile-dialog';
+  dialog.innerHTML = `
+    <form method="dialog" class="dlg">
+      <h3>Dein Profil</h3>
+      <p class="muted small" id="pf-email"></p>
+      <label class="field">Benutzername
+        <input id="pf-name" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="z. B. lena_m">
+      </label>
+      <div class="row">
+        <button type="button" id="pf-save" class="primary">Namen speichern</button>
+      </div>
+      <p id="pf-msg" class="small"></p>
+      <h3>Versuche</h3>
+      <p id="pf-uses"></p>
+      <p class="muted small">Ein Versuch heißt: ein erzeugtes Dokument exportieren. Exportierst du dasselbe Dokument in weiteren Formaten, kostet das nichts extra. Um Mitternacht gibt es neue Versuche.</p>
+      <div class="row">
+        <button type="button" id="pf-logout">Abmelden</button>
+        <button value="close">Schließen</button>
+      </div>
+    </form>`;
+  document.body.append(dialog);
+
+  dialog.querySelector('#pf-save').addEventListener('click', async () => {
+    const btn = dialog.querySelector('#pf-save');
+    const msg = dialog.querySelector('#pf-msg');
+    btn.disabled = true;
+    msg.className = 'small';
+    msg.textContent = '';
+    try {
+      showUser(await api('/api/profile', { username: dialog.querySelector('#pf-name').value }));
+      msg.className = 'small muted';
+      msg.textContent = 'Gespeichert.';
+    } catch (err) {
+      msg.className = 'small warn';
+      msg.textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  dialog.querySelector('#pf-logout').addEventListener('click', async () => {
+    try {
+      await api('/api/logout', {});
+    } catch {
+      return;
+    }
+    dialog.close();
+    if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+    showLogin();
+  });
+}
+
+function fillProfile() {
+  dialog.querySelector('#pf-email').textContent = `Angemeldet mit Google als ${me.email || 'unbekannt'}`;
+  dialog.querySelector('#pf-name').value = me.username || '';
+  let text;
+  if (me.unlimited) text = 'Du hast als Admin oder Moderator unbegrenzt viele Versuche.';
+  else {
+    text = `Heute noch ${me.freeLeft} von ${me.freePerDay} kostenlosen Versuchen.`;
+    if (me.bonus > 0) text += ` Dazu kommen ${me.bonus} Bonus-Versuche.`;
+  }
+  dialog.querySelector('#pf-uses').textContent = text;
+}
+
+function openProfile() {
+  if (!dialog) buildDialog();
+  dialog.querySelector('#pf-msg').textContent = '';
+  fillProfile();
+  dialog.showModal();
+}
+
+/* ---------- Versuche ---------- */
+
+// Vor einem Export aufrufen. Gibt true zurück, wenn der Export stattfinden darf.
+export async function useAttempt() {
+  if (!apiOnline) return true;
+  if (!me) {
+    alert('Zum Exportieren melde dich bitte oben rechts mit Google an. Angemeldet hast du jeden Tag 3 kostenlose Versuche.');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return false;
+  }
+  try {
+    showUser(await api('/api/use', {}));
+    return true;
+  } catch (err) {
+    if (err.status === 429) {
+      if (err.data && err.data.loggedIn) showUser(err.data);
+      alert('Deine kostenlosen Versuche für heute sind aufgebraucht. Morgen hast du wieder 3.');
+    } else if (err.status === 401) {
+      showLogin();
+      alert('Deine Anmeldung ist abgelaufen. Bitte melde dich oben rechts neu an.');
+    } else {
+      alert('Der Versuch konnte nicht gezählt werden. Bitte später noch einmal versuchen.');
+    }
+    return false;
+  }
+}
+
 async function start() {
   if (!box) return;
-  let me;
+  let data;
   try {
-    me = await api('/api/me');
+    data = await api('/api/me');
   } catch {
     return; // keine API erreichbar, Seite läuft ohne Anmeldung weiter
   }
-  if (me.loggedIn) showUser(me); else showLogin();
+  apiOnline = true;
+  if (data.loggedIn) showUser(data); else showLogin();
 }
 
 start();

@@ -4,8 +4,12 @@ import { providers } from './providers/index.js';
 
 const COOKIE = '__Host-spickr_session';
 const SESSION_DAYS = 30;
-// Kostenlose Versuche pro Nutzer. Der Zähler selbst kommt später.
-const FREE_ATTEMPTS = 3;
+// Kostenlose Versuche pro Nutzer und Tag. Ein Versuch = ein erzeugtes Dokument exportieren.
+const FREE_PER_DAY = 3;
+// Diese Rollen haben keine Tagesgrenze.
+const UNLIMITED_ROLES = ['admin', 'moderator'];
+// Benutzername: 3 bis 20 Zeichen, Buchstaben (auch Umlaute), Ziffern, Punkt, Unterstrich, Bindestrich.
+const USERNAME = /^[A-Za-z0-9ÄÖÜäöüß._-]{3,20}$/;
 
 export default {
   async fetch(request, env) {
@@ -28,6 +32,8 @@ async function handleApi(request, env, url) {
 
   if (pathname === '/api/me' && method === 'GET') return me(request, env);
   if (pathname === '/api/logout' && method === 'POST') return logout(request, env);
+  if (pathname === '/api/use' && method === 'POST') return useAttempt(request, env);
+  if (pathname === '/api/profile' && method === 'POST') return saveProfile(request, env);
 
   const login = pathname.match(/^\/api\/login\/([a-z]+)$/);
   if (login && method === 'POST') return loginWith(login[1], request, env);
@@ -97,6 +103,61 @@ async function logout(request, env) {
   });
 }
 
+// POST /api/use: zieht einen Versuch ab. Erst die kostenlosen des Tages, dann den Bonus.
+async function useAttempt(request, env) {
+  const bad = checkPost(request);
+  if (bad) return bad;
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: 'Nicht angemeldet' }, 401);
+
+  if (!UNLIMITED_ROLES.includes(user.role)) {
+    const day = today();
+    const free = await env.DB.prepare(
+      `UPDATE users SET free_used = CASE WHEN free_day = ?2 THEN free_used + 1 ELSE 1 END, free_day = ?2
+       WHERE id = ?1 AND (free_day IS NOT ?2 OR free_used < ?3)`
+    ).bind(user.id, day, FREE_PER_DAY).run();
+    if (!free.meta.changes) {
+      const bonus = await env.DB.prepare('UPDATE users SET bonus = bonus - 1 WHERE id = ?1 AND bonus > 0')
+        .bind(user.id).run();
+      if (!bonus.meta.changes) {
+        return json({ error: 'Keine Versuche mehr', ...publicUser(user) }, 429);
+      }
+    }
+  }
+  return json(publicUser(await loadUser(env, user.id)));
+}
+
+// POST /api/profile: Benutzername setzen oder mit "" entfernen.
+async function saveProfile(request, env) {
+  const bad = checkPost(request);
+  if (bad) return bad;
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: 'Nicht angemeldet' }, 401);
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'Ungültige Anfrage' }, 400);
+  }
+  const name = typeof body.username === 'string' ? body.username.trim() : '';
+  if (name && !USERNAME.test(name)) {
+    return json({ error: 'Der Name muss 3 bis 20 Zeichen lang sein: Buchstaben, Ziffern, Punkt, Unterstrich oder Bindestrich.' }, 400);
+  }
+  try {
+    await env.DB.prepare('UPDATE users SET username = ?2 WHERE id = ?1').bind(user.id, name || null).run();
+  } catch (err) {
+    if (String(err && err.message).includes('UNIQUE')) return json({ error: 'Dieser Name ist schon vergeben.' }, 409);
+    throw err;
+  }
+  return json(publicUser(await loadUser(env, user.id)));
+}
+
+// Heutiges Datum in deutscher Zeit, z. B. "2026-12-09". Um Mitternacht gibt es neue Versuche.
+function today() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+}
+
 // Nutzer zur Session im Cookie, oder null.
 export async function currentUser(request, env) {
   const token = readCookie(request, COOKIE);
@@ -113,12 +174,19 @@ function loadUser(env, id) {
 }
 
 function publicUser(user) {
+  const usedToday = user.free_day === today() ? user.free_used : 0;
+  const freeLeft = Math.max(0, FREE_PER_DAY - usedToday);
   return {
     loggedIn: true,
     email: user.email,
+    username: user.username || null,
     provider: user.provider,
     role: user.role,
-    remaining: Math.max(0, FREE_ATTEMPTS + user.bonus - user.free_used),
+    unlimited: UNLIMITED_ROLES.includes(user.role),
+    freePerDay: FREE_PER_DAY,
+    freeLeft,
+    bonus: user.bonus,
+    remaining: freeLeft + user.bonus,
   };
 }
 

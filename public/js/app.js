@@ -17,6 +17,7 @@ import { KI_EXAMPLE } from './kiexample.js';
 const DEFAULT_CHARS = LETTERS.concat(EXTRA).join('');
 import { Editor } from './editor.js';
 import { PACKS, packChars } from './charsets.js';
+import { useAttempt } from './auth.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -881,8 +882,16 @@ async function thumbnail(type) {
 // GoodNotes zeigt PDF-Punkte 11/6-fach (132 ppi / 72). Abgelesen an der Papier-PDF aus GoodNotes (455,04 pt für 834,24).
 const GOODNOTES_PDF_SCALE = 6 / 11;
 
+// Dokumente, für die schon ein Versuch bezahlt ist. Weitere Formate desselben Dokuments sind frei.
+const paidDocs = new WeakSet();
+
 async function exportAs(kind) {
   if (!current?.pages.length) { alert('Es gibt noch nichts zu exportieren.'); return; }
+  const doc = current;
+  if (!paidDocs.has(doc)) {
+    if (!(await useAttempt())) return;
+    paidDocs.add(doc);
+  }
   const title = exportTitle();
   const base = safeFileName(title);
   try {
