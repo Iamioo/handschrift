@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "handschrift",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+
+  // Die Seite liegt in public/. Anfragen auf /api/* gehen immer an den Worker,
+  // alles andere liefert Cloudflare direkt als Datei aus.
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "spickr",
+      // Nach dem Anlegen der Datenbank im Cloudflare-Dashboard hier die ID eintragen.
+      "database_id": "HIER-DIE-DATABASE-ID-EINTRAGEN",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Variablen aus dem Dashboard (z. B. GOOGLE_CLIENT_ID) beim Deploy nicht löschen.
+  "keep_vars": true,
+
+  "observability": { "enabled": true }
+}

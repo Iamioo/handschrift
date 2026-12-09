@@ -10,13 +10,13 @@
   <title>Handschrift</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=2026-11-25f">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-09a">
   <script>
     // Versionsnummer bei jeder Änderung an JS- oder CSS-Dateien erhöhen (auch oben beim Stylesheet).
     // Safari hält Dateien sonst bis zu zehn Minuten im Cache und mischt alte und neue Skripte.
-    window.HS_VERSION = '2026-11-25f';
+    window.HS_VERSION = '2026-12-09a';
     (() => {
-      const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben',
+      const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben', 'auth',
         'formats/goodnotes', 'formats/zip', 'formats/bplist', 'formats/md5', 'formats/readers', 'formats/notability'];
       const imports = {};
       for (const f of files) {
@@ -41,6 +41,7 @@
       <button class="tab" data-view="homework">Aufgaben</button>
       <button class="tab" data-view="text">Text &amp; Export</button>
     </nav>
+    <div id="auth" class="auth"></div>
   </header>
 
   <main>
@@ -377,5 +378,6 @@
   </dialog>
 
   <script type="module">import './js/app.js';</script>
+  <script type="module">import './js/auth.js';</script>
 </body>
 </html>

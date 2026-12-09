@@ -36,15 +36,21 @@ Die Daten liegen im Browser-Speicher (localStorage) des Geräts. Wer den Safari-
 Die App braucht keinen Build-Schritt. Ein beliebiger statischer Webserver reicht:
 
 ```
-python -m http.server 8765
+python -m http.server 8765 -d public
 ```
 
 Danach `http://localhost:8765` öffnen. Auf dem iPad im selben WLAN geht das über die IP-Adresse des Rechners.
 
 ## Aufbau
 
+Die Seitendateien liegen in `public/`, Pfade mit `js/` in der Tabelle liegen dort. Der Worker in `src/` liefert die Seite aus und stellt die API bereit.
+
 | Datei | Inhalt |
 |-------|--------|
+| `src/worker.js` | Cloudflare Worker: statische Seite, `/api/login/<anbieter>`, `/api/me`, `/api/logout` |
+| `src/providers/` | Login-Anbieter (bisher Google), je eine Datei mit `verify` |
+| `migrations/` | Schema der D1-Datenbank |
+| `js/auth.js` | Anmeldung oben rechts |
 | `js/glyphs.js` | Zeichensatz, Schreibfeld, Normalisierung der Buchstaben |
 | `js/render.js` | Textsatz mit Variantenwahl und Zufallsabweichungen |
 | `js/scene.js` | Seiten aus der KI-Datei: Text mit Auszeichnung, Listen, Tabellen, Spalten, Zeichnungen |
