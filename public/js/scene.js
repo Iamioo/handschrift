@@ -1240,8 +1240,8 @@ export function resizeCtx(ctx, size, lh) {
 export function layoutScene(doc, font, o) {
   const size = o.size;
   const lh = size * o.lineHeight;
-  const left = o.margin, right = PAGE.w - o.margin;
-  const first = o.margin + size, bottom = PAGE.h - o.margin;
+  const left = o.marginLeft ?? o.margin, right = PAGE.w - (o.marginRight ?? o.margin);
+  const first = (o.marginTop ?? o.margin) + size, bottom = PAGE.h - (o.marginBottom ?? o.margin);
   const ctx = makeCtx(font, o, size, lh);
   ctx.linesPerPage = Math.max(1, Math.floor((bottom - first) / lh) + 1);
 

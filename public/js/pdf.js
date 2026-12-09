@@ -2,7 +2,7 @@
 // editable = false: Striche landen im Seiteninhalt (flach).
 // editable = true:  jedes Wort wird eine Ink-Anmerkung (/Subtype /Ink) mit eigenem Erscheinungsbild.
 // page.ops: zusätzlicher Seiteninhalt (PDF-Operatoren, y nach oben), z.B. für die Vorlage.
-import { PAGE, PAPER } from './render.js';
+import { PAGE, PAPER, lineGroups } from './render.js';
 import { widthFactor } from './glyphs.js';
 
 export const n = (v) => {
@@ -37,11 +37,21 @@ function strokeOps(s, H) {
 }
 
 function paperOps(lines, H) {
-  if (!lines.length) return '';
-  const [r, g, b] = rgb(PAPER.color);
-  let out = `q ${n(r)} ${n(g)} ${n(b)} RG ${n(PAPER.width)} w\n`;
-  for (const [x1, y1, x2, y2] of lines) out += `${n(x1)} ${n(H - y1)} m ${n(x2)} ${n(H - y2)} l S\n`;
-  return out + 'Q\n';
+  let out = '';
+  for (const gr of lineGroups(lines)) {
+    const [r, g, b] = rgb(gr.c);
+    out += `q ${n(r)} ${n(g)} ${n(b)} RG ${n(gr.w)} w ${gr.dot ? 1 : 0} J\n`;
+    for (const [x1, y1, x2, y2] of gr.lines) out += `${n(x1)} ${n(H - y1)} m ${n(x2)} ${n(H - y2)} l S\n`;
+    out += 'Q\n';
+  }
+  return out;
+}
+
+// Papierfarbe (eigenes Blatt). Weißes Papier braucht keine Fläche.
+function paperFill(W, H) {
+  if (!PAPER.bg || /^#f{6}$/i.test(PAPER.bg)) return '';
+  const [r, g, b] = rgb(PAPER.bg);
+  return `q ${n(r)} ${n(g)} ${n(b)} rg 0 0 ${n(W)} ${n(H)} re f Q\n`;
 }
 
 const ascii = (s) => s.normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/[()\\]/g, '');
@@ -72,6 +82,7 @@ export function buildPdf(pages, lines, { editable = false, title = 'Spickr', siz
   const pageIds = [];
   const now = pdfDate();
   const paper = paperOps(lines, H);
+  const fill = paperFill(W, H);
   const fontId = pages.some((p) => p.ops) ? add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>') : 0;
   const fontRes = fontId ? `/Font << /F1 ${fontId} 0 R >>` : '';
   // JPEG-Hintergründe (Arbeitsblätter) als Bild-XObject, jedes Bild nur einmal.
@@ -94,7 +105,7 @@ export function buildPdf(pages, lines, { editable = false, title = 'Spickr', siz
       bgOps = `q ${n(w)} 0 0 ${n(h)} ${n(x)} ${n(H - y - h)} cm /Im0 Do Q\n`;
     }
     const resources = `<< ${fontRes} ${xobj} >>`;
-    let content = bgOps + paper + (page.ops || '');
+    let content = fill + bgOps + paper + (page.ops || '');
     const wrap = (c) => (scale === 1 ? c : `q ${sc} 0 0 ${sc} 0 0 cm
 ${c}Q
 `);
