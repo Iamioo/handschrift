@@ -26,6 +26,11 @@ export function previewLock() {
   return `Deine Versuche für heute sind aufgebraucht. Morgen hast du wieder ${limit}.`;
 }
 
+// Wer unbegrenzt exportieren darf, sieht die Vorschau ohne Wasserzeichen.
+export function hasUnlimited() {
+  return !!me?.unlimited;
+}
+
 async function api(path, body) {
   const res = await fetch(path, body === undefined
     ? { credentials: 'same-origin' }
