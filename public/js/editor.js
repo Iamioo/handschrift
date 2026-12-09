@@ -33,7 +33,7 @@ export class Editor {
 
   drawWatermark(ctx, scale) {
     const w = PAGE.w * scale, h = PAGE.h * scale;
-    const size = Math.round(w * 0.11);
+    const size = Math.max(8, Math.round(w * 0.055));
     ctx.save();
     ctx.globalAlpha = 0.14;
     ctx.fillStyle = '#5b4fd6';
@@ -44,7 +44,7 @@ export class Editor {
     ctx.rotate(-Math.atan2(h, w));
     // Mehrere versetzte Reihen, damit kein Ausschnitt der Seite frei bleibt.
     const diag = Math.hypot(w, h);
-    const stepY = size * 2.6, stepX = ctx.measureText('VORSCHAU').width + size * 1.6;
+    const stepY = size * 1.9, stepX = ctx.measureText('VORSCHAU').width + size * 0.9;
     let row = 0;
     for (let y = -diag / 2; y <= diag / 2; y += stepY, row++) {
       for (let x = -diag / 2 - (row % 2) * stepX / 2; x <= diag / 2 + stepX; x += stepX) ctx.fillText('VORSCHAU', x, y);
