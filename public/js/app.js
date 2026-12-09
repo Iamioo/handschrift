@@ -1,6 +1,6 @@
 import { loadFonts, saveFonts, loadSettings, saveSettings, newFont, fontToFile, fontFromFile, safeFileName } from './store.js';
 import { LETTERS, EXTRA, PEN_EM, Pad, normalizeGlyph, denormalizeGlyph, drawGlyphThumb, drawSample } from './glyphs.js';
-import { layout, paperLines, drawPage, PAGE, DEFAULT_OPTS, setPageFormat, setPaperStyle, setPageSize } from './render.js';
+import { layout, paperLines, drawPage, PAGE, PAGE_FORMATS, DEFAULT_OPTS, setPageFormat, setPaperStyle, setPageSize } from './render.js';
 import { buildPdf } from './pdf.js';
 import { buildGoodnotes } from './formats/goodnotes.js';
 import { buildNotabilityFile, notePackageName } from './formats/notability.js';
@@ -766,6 +766,82 @@ for (const [id, key, fmt] of controls) {
     changed();
   });
 }
+/* ---------- Tipp-Knöpfe: Schriftgröße, Linienzahl, Linienstärke ---------- */
+
+const MM_PT = 72 / 25.4;
+const STRENGTHS = [[0.25, 'hauchdünn'], [0.35, 'dünn'], [0.5, 'normal'], [0.75, 'kräftig'], [1, 'dick'], [1.5, 'sehr dick']];
+
+// Setzt einen Wert, hält den Regler unter „Feinheiten“ gleich und erzeugt neu.
+function setValue(key, v) {
+  settings[key] = v;
+  const c = controls.find((x) => x[1] === key);
+  if (c) { $(c[0]).value = v; $(labelIds[key]).textContent = c[2](v); }
+  changed();
+}
+
+// Wie viele Linien auf eine Seite passen (liniertes Papier, wie paperLines rechnet).
+function pageHeight() {
+  const f = PAGE_FORMATS[settings.pageFormat] || PAGE_FORMATS.goodnotes;
+  return settings.orientation === 'quer' ? f.w : f.h;
+}
+function usableHeight() { return pageHeight() - 2 * settings.margin - settings.size; }
+function lineCount() { return Math.floor(usableHeight() / (settings.size * settings.lineHeight) + 1e-6) + 1; }
+function nearestStrength() {
+  let best = 0;
+  STRENGTHS.forEach(([v], i) => { if (Math.abs(v - settings.lineWidth) < Math.abs(STRENGTHS[best][0] - settings.lineWidth)) best = i; });
+  return best;
+}
+
+function syncSteppers() {
+  const custom = !!(settings.customOn && settings.customPaper);
+  const grid = settings.paper === 'grid';
+  $('t-lines-row').hidden = custom || settings.paper === 'blank';
+  $('st-size').querySelector('b').textContent = `${settings.size} pt`;
+  $('st-lines').querySelector('small').textContent = grid ? 'Kästchen' : 'Linien';
+  $('st-lines').querySelector('b').textContent = grid ? `${String(settings.gridSize).replace('.', ',')} mm` : String(lineCount());
+  $('st-linew').querySelector('b').textContent = STRENGTHS[nearestStrength()][1];
+  const [minus, plus] = $('st-lines').querySelectorAll('button');
+  minus.setAttribute('aria-label', grid ? 'Kleinere Kästchen' : 'Weniger Linien');
+  plus.setAttribute('aria-label', grid ? 'Größere Kästchen' : 'Mehr Linien');
+}
+
+function stepper(id, fn) {
+  $(id).querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { fn(Number(b.dataset.d)); syncSteppers(); }));
+}
+stepper('st-size', (d) => {
+  const lines = settings.paper === 'lined' ? lineCount() : 0;
+  const size = Math.min(72, Math.max(10, settings.size + d));
+  if (size === settings.size) return;
+  settings.size = size;
+  // Bei liniertem Papier bleibt die Zahl der Linien gleich, nur die Schrift wird größer oder kleiner.
+  if (lines > 1) settings.lineHeight = Math.min(3, Math.max(1.1, usableHeight() / (lines - 1) / size));
+  setValue('lineHeight', Math.floor(settings.lineHeight * 1000) / 1000);
+  setValue('size', size);
+});
+stepper('st-lines', (d) => {
+  if (settings.paper === 'grid') {
+    setValue('gridSize', Math.min(15, Math.max(3, settings.gridSize + d * 0.5)));
+    return;
+  }
+  // Mehr Linien heißt kleinerer Abstand. Passt die Schrift nicht mehr dazwischen, wird sie kleiner.
+  const n = Math.max(2, lineCount() + d);
+  let lh = usableHeight() / (n - 1) / settings.size;
+  if (lh < 1.1) {
+    // Größte Schrift, bei der n Linien mit mindestens 1,1-fachem Abstand auf die Seite passen.
+    const size = Math.max(10, Math.floor((pageHeight() - 2 * settings.margin) / (1 + (n - 1) * 1.1)));
+    if (size >= settings.size) return;
+    settings.size = size;
+    lh = usableHeight() / (n - 1) / size;
+    setValue('size', size);
+  }
+  if (lh > 3) return;
+  setValue('lineHeight', Math.floor(Math.max(1.1, lh) * 1000) / 1000);
+});
+stepper('st-linew', (d) => {
+  const i = Math.min(STRENGTHS.length - 1, Math.max(0, nearestStrength() + d));
+  setValue('lineWidth', STRENGTHS[i][0]);
+});
+
 function syncTextControls() {
   const ki = settings.source !== 'text';
   const blatt = settings.source === 'blatt';
@@ -864,12 +940,14 @@ document.querySelectorAll('#t-paper-seg [data-paper]').forEach((b) => b.addEvent
 }));
 ['t-format', 't-linecolor'].forEach((id) => $(id).addEventListener('change', syncSegments));
 syncSegments();
+syncSteppers();
 $('t-font').addEventListener('change', () => { settings.activeId = $('t-font').value; changed(); });
 $('t-shuffle').addEventListener('click', () => { settings.seed = Math.floor(Math.random() * 1e9); generate(true); });
 $('t-generate').addEventListener('click', () => generate(true));
 
 let changeTimer = 0;
 function changed() {
+  if (typeof syncSteppers === 'function') syncSteppers();
   saveSettings(settings);
   if (dirty) {
     $('t-generate').textContent = 'Neu erzeugen';

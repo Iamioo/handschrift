@@ -12,11 +12,11 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=2026-12-10n">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-10s">
   <script>
     // Versionsnummer bei jeder Änderung an JS- oder CSS-Dateien erhöhen (auch oben beim Stylesheet).
     // Safari hält Dateien sonst bis zu zehn Minuten im Cache und mischt alte und neue Skripte.
-    window.HS_VERSION = '2026-12-10n';
+    window.HS_VERSION = '2026-12-10s';
     (() => {
       const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben', 'auth', 'lernen', 'home', 'feedback', 'fontstyle', 'paperstyle',
         'formats/goodnotes', 'formats/zip', 'formats/bplist', 'formats/md5', 'formats/readers', 'formats/notability'];
@@ -412,12 +412,27 @@
               <option value="grid">Kariert</option>
             </select>
           </div>
-          <div class="ctl-row">
-            <label class="grow">Schriftgröße <span id="v-size"></span>
-              <input type="range" id="t-size" min="10" max="72" step="1">
-            </label>
+          <div class="step-row">
+            <div class="stepper" id="st-size">
+              <button type="button" data-d="-1" aria-label="Schrift kleiner">−</button>
+              <span class="st-val"><small>Schrift</small><b></b></span>
+              <button type="button" data-d="1" aria-label="Schrift größer">+</button>
+            </div>
             <label class="color-pick" title="Stiftfarbe">Farbe <input type="color" id="t-color"></label>
           </div>
+          <div class="step-row two" id="t-lines-row">
+            <div class="stepper" id="st-lines">
+              <button type="button" data-d="-1" aria-label="Weniger Linien">−</button>
+              <span class="st-val"><small>Linien</small><b></b></span>
+              <button type="button" data-d="1" aria-label="Mehr Linien">+</button>
+            </div>
+            <div class="stepper" id="st-linew">
+              <button type="button" data-d="-1" aria-label="Dünnere Linien">−</button>
+              <span class="st-val"><small>Stärke</small><b></b></span>
+              <button type="button" data-d="1" aria-label="Dickere Linien">+</button>
+            </div>
+          </div>
+          <span id="v-size" hidden></span><input type="range" id="t-size" min="10" max="72" step="1" hidden>
           <div class="ctl-grid">
             <button id="t-shuffle">Neu würfeln</button>
             <button id="t-generate" class="primary">Erzeugen</button>
