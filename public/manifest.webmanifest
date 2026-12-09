@@ -1,6 +1,6 @@
 {
-  "name": "Handschrift",
-  "short_name": "Handschrift",
+  "name": "Spickr",
+  "short_name": "Spickr",
   "description": "Schreib dein Alphabet mit dem Apple Pencil und setze damit beliebige Texte in deiner Handschrift.",
   "start_url": "./",
   "display": "standalone",

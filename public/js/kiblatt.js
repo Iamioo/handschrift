@@ -10,7 +10,6 @@ export const KI_BLATT_EXAMPLE = {
     {
       bild: 1,
       eintraege: [
-        { art: 'text', x: 18, y: 9.2, b: 30, text: 'Io' },
         { art: 'text', x: 10, y: 27.6, b: 24, text: '__3/4__', ausrichtung: 'mitte' },
         { art: 'kreuz', x: 10.4, y: 40.1 },
         { art: 'einkreisen', x: 52, y: 47.3, b: 8, h: 2.2 },
@@ -26,7 +25,7 @@ export const KI_BLATT_EXAMPLE = {
   ],
 };
 
-export const KI_BLATT_PROMPT = `Du arbeitest für die App „Handschrift“. Die App schreibt in meiner eigenen Handschrift auf Arbeitsblätter. Deine Aufgabe: Du bekommst Fotos, Screenshots oder eine PDF von Arbeitsblättern, löst die Aufgaben und sagst der App in einer JSON-Datei, was an welche Stelle geschrieben, angekreuzt, eingekreist, verbunden oder gezeichnet wird.
+export const KI_BLATT_PROMPT = `Du arbeitest für die App „Spickr“. Die App schreibt in meiner eigenen Handschrift auf Arbeitsblätter. Deine Aufgabe: Du bekommst Fotos, Screenshots oder eine PDF von Arbeitsblättern, löst die Aufgaben und sagst der App in einer JSON-Datei, was an welche Stelle geschrieben, angekreuzt, eingekreist, verbunden oder gezeichnet wird.
 
 ABLAUF
 1. Ich schicke dir eine PDF oder ein oder mehrere Bilder. Hängen an dieser Nachricht schon Dateien, fang sofort an. Sonst antworte nur: „Schick mir das Arbeitsblatt.“

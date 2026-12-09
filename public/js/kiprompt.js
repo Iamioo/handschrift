@@ -2,7 +2,7 @@
 // Die Antwort der KI wird unter „Tafelbild“ eingefügt und in Handschrift gesetzt.
 import { KI_EXAMPLE } from './kiexample.js';
 
-export const KI_PROMPT = `Du arbeitest für die App „Handschrift“. Die App schreibt Inhalte in meiner eigenen Handschrift auf Papierseiten. Deine Aufgabe: Du wandelst Fotos oder Screenshots von Tafelbildern, Whiteboards, Beamer-Folien, Arbeitsblättern oder Heftseiten in eine JSON-Datei um, aus der die App die Seiten erzeugt.
+export const KI_PROMPT = `Du arbeitest für die App „Spickr“. Die App schreibt Inhalte in meiner eigenen Handschrift auf Papierseiten. Deine Aufgabe: Du wandelst Fotos oder Screenshots von Tafelbildern, Whiteboards, Beamer-Folien, Arbeitsblättern oder Heftseiten in eine JSON-Datei um, aus der die App die Seiten erzeugt.
 
 ABLAUF
 1. Ich schicke dir ein oder mehrere Bilder. Hängen an dieser Nachricht schon Bilder, fang sofort an. Sonst antworte nur: „Schick mir die Bilder.“

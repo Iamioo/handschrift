@@ -5,7 +5,7 @@ import { buildPdf } from './pdf.js';
 import { buildGoodnotes } from './formats/goodnotes.js';
 import { buildNotabilityFile, notePackageName } from './formats/notability.js';
 import { canvasBlob } from './formats/zip.js';
-import { makeTestFont } from './testfont.js';
+import { makeTestFont, makePrintFont } from './testfont.js';
 import { buildTemplatePdf, importFilledTemplate } from './template.js';
 import { layoutScene, parseSceneText, sceneInfo, layoutWorksheet, parseWorksheetText } from './scene.js';
 import { KI_BLATT_PROMPT, KI_BLATT_EXAMPLE } from './kiblatt.js';
@@ -17,7 +17,7 @@ import { KI_EXAMPLE } from './kiexample.js';
 const DEFAULT_CHARS = LETTERS.concat(EXTRA).join('');
 import { Editor } from './editor.js';
 import { PACKS, packChars } from './charsets.js';
-import { useAttempt } from './auth.js';
+import { useAttempt, previewLock } from './auth.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -212,7 +212,7 @@ $('tpl-download').addEventListener('click', async () => {
   }
   const { bytes, layout: L } = buildTemplatePdf(chars, settings.tplCopies);
   $('tpl-status').textContent = `Vorlage mit ${chars.length} Zeichen, ${settings.tplCopies} Durchgang/Durchgänge, ${L.pages} Seiten.`;
-  const name = settings.tplMissing && f ? `Handschrift-Vorlage-${safeFileName(f.name)}-Ergänzung.pdf` : 'Handschrift-Vorlage.pdf';
+  const name = settings.tplMissing && f ? `Spickr-Vorlage-${safeFileName(f.name)}-Ergänzung.pdf` : 'Spickr-Vorlage.pdf';
   await deliver(new Blob([bytes], { type: 'application/pdf' }), name);
 });
 
@@ -477,7 +477,7 @@ $('ki-copy').addEventListener('click', async () => {
   }
 });
 
-$('ki-share').addEventListener('click', () => deliver(new Blob([KI_PROMPT], { type: 'text/plain' }), 'Handschrift-KI-Prompt.txt'));
+$('ki-share').addEventListener('click', () => deliver(new Blob([KI_PROMPT], { type: 'text/plain' }), 'Spickr-KI-Prompt.txt'));
 
 $('ki-paste').addEventListener('click', async () => {
   try {
@@ -593,7 +593,7 @@ $('ws-copy').addEventListener('click', async () => {
     $('ws-status').textContent = 'Kopieren ging nicht automatisch. Der Prompt ist markiert, kopiere ihn von Hand.';
   }
 });
-$('ws-share').addEventListener('click', () => deliver(new Blob([KI_BLATT_PROMPT], { type: 'text/plain' }), 'Handschrift-Arbeitsblatt-Prompt.txt'));
+$('ws-share').addEventListener('click', () => deliver(new Blob([KI_BLATT_PROMPT], { type: 'text/plain' }), 'Spickr-Arbeitsblatt-Prompt.txt'));
 
 $('ws-paste').addEventListener('click', async () => {
   try { $('ws-json').value = await navigator.clipboard.readText(); $('ws-status').textContent = ''; } catch {
@@ -649,7 +649,7 @@ $('hw-copy').addEventListener('click', async () => {
     $('hw-status').textContent = 'Kopieren ging nicht automatisch. Der Prompt ist markiert, kopiere ihn von Hand.';
   }
 });
-$('hw-share').addEventListener('click', () => deliver(new Blob([KI_AUFGABEN_PROMPT], { type: 'text/plain' }), 'Handschrift-Aufgaben-Prompt.txt'));
+$('hw-share').addEventListener('click', () => deliver(new Blob([KI_AUFGABEN_PROMPT], { type: 'text/plain' }), 'Spickr-Aufgaben-Prompt.txt'));
 $('hw-paste').addEventListener('click', async () => {
   try { $('hw-json').value = await navigator.clipboard.readText(); $('hw-status').textContent = ''; } catch {
     $('hw-status').textContent = 'Kein Zugriff auf die Zwischenablage. Füge den Text mit langem Tippen ins Feld ein.';
@@ -687,7 +687,9 @@ $('hw-go').addEventListener('click', () => {
 /* ---------- Text & Export ---------- */
 
 let dirty = false;      // true, sobald jemand im Ergebnis radiert oder schreibt
-let current = null;     // { pages, lines }
+let current = null;     // { pages, lines, locked }
+// Ohne Anmeldung oder ohne Versuche zeigt die Vorschau nur eine Druckschrift, unscharf.
+const printFont = makePrintFont();
 const editor = new Editor($('pages'), {
   getPen: () => ({ w: PEN_EM * settings.penScale * settings.size, c: settings.color }),
   onEdit: () => { dirty = true; },
@@ -786,12 +788,49 @@ function openText() {
   }
   sel.value = settings.activeId;
   syncTextControls();
+  selectTool('hand');
   if (!current || !dirty) generate(false);
   else editor.resizeAll();
 }
 
+// Sperrt oder entsperrt die Vorschau. Gibt die Schrift zurück, mit der gesetzt wird.
+function applyLock(lock) {
+  const sel = $('t-font');
+  sel.disabled = !!lock;
+  if (lock) {
+    if (![...sel.options].some((o) => o.value === printFont.id)) {
+      const o = document.createElement('option');
+      o.value = printFont.id;
+      o.textContent = 'Druckschrift';
+      sel.appendChild(o);
+    }
+    sel.value = printFont.id;
+  } else {
+    sel.querySelector(`option[value="${printFont.id}"]`)?.remove();
+    sel.value = settings.activeId;
+  }
+  $('t-lock').hidden = !lock;
+  $('t-lock').textContent = lock || '';
+  $('pages').classList.toggle('locked', !!lock);
+  document.querySelectorAll('.tool:not([data-tool="hand"]), #ed-undo, #ed-delete').forEach((b) => { b.disabled = !!lock; });
+  if (lock) selectTool('hand');
+  return lock ? printFont : activeFont();
+}
+
+// Anmeldung oder Versuche haben sich geändert.
+document.addEventListener('spickr-auth', () => {
+  if (settings.view !== 'text') return;
+  const lock = previewLock();
+  // Ein schon bezahltes Dokument bleibt sichtbar, bis etwas Neues erzeugt wird.
+  if (current && paidDocs.has(current) && !current.locked) { if (!lock) applyLock(null); return; }
+  if (!!lock === !!current?.locked && !(lock && dirty)) { applyLock(lock); return; }
+  dirty = false;
+  generate(false);
+});
+
 function generate(byUser) {
-  const f = activeFont();
+  const lock = previewLock();
+  const f = applyLock(lock);
   if (dirty && byUser && !confirm('Deine Änderungen auf den Seiten gehen beim Neu-Erzeugen verloren. Fortfahren?')) return;
   dirty = false;
   setPageFormat(settings.pageFormat, settings.orientation);
@@ -849,23 +888,24 @@ function generate(byUser) {
   }
   const { pages, missing } = result;
   const lines = result.noPaper ? [] : paperLines(settings.paper, settings);
-  current = { pages, lines, title: result.title };
+  current = { pages, lines, title: result.title, locked: !!lock };
   editor.setDoc(pages, lines);
   warn.hidden = !missing.length;
   warn.textContent = missing.length ? `Fehlende Zeichen (bleiben leer): ${missing.join(' ')}` : '';
 }
 
-document.querySelectorAll('.tool').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('.tool').forEach((x) => x.classList.toggle('active', x === b));
-  editor.setTool(b.dataset.tool);
-}));
-document.querySelector('.tool[data-tool="pen"]').classList.add('active');
+function selectTool(tool) {
+  document.querySelectorAll('.tool').forEach((x) => x.classList.toggle('active', x.dataset.tool === tool));
+  editor.setTool(tool);
+}
+document.querySelectorAll('.tool').forEach((b) => b.addEventListener('click', () => selectTool(b.dataset.tool)));
+selectTool('hand');
 $('ed-undo').addEventListener('click', () => editor.undo());
 $('ed-delete').addEventListener('click', () => editor.deleteSelection());
 
 function exportTitle() {
   if (settings.source !== 'text' && current?.title) return String(current.title).trim().slice(0, 40);
-  return (settings.text.split('\n').find((l) => l.trim()) || 'Handschrift').trim().slice(0, 40);
+  return (settings.text.split('\n').find((l) => l.trim()) || 'Spickr').trim().slice(0, 40);
 }
 
 // Erste Seite als Vorschaubild für GoodNotes und Notability.
@@ -887,10 +927,14 @@ const paidDocs = new WeakSet();
 
 async function exportAs(kind) {
   if (!current?.pages.length) { alert('Es gibt noch nichts zu exportieren.'); return; }
+  const lock = previewLock();
+  if (lock) { alert(lock); return; }
+  if (current.locked) { generate(false); return; } // Sperre gerade aufgehoben: erst in deiner Schrift neu setzen
   const doc = current;
   if (!paidDocs.has(doc)) {
-    if (!(await useAttempt())) return;
+    // Vorher eintragen: useAttempt meldet den neuen Stand sofort, und das letzte Dokument soll dabei sichtbar bleiben.
     paidDocs.add(doc);
+    if (!(await useAttempt())) { paidDocs.delete(doc); generate(false); return; }
   }
   const title = exportTitle();
   const base = safeFileName(title);
@@ -903,7 +947,7 @@ async function exportAs(kind) {
       const bytes = buildGoodnotes(current.pages, {
         title,
         paperPdf,
-        paperName: `Handschrift_${settings.paper}`,
+        paperName: `Spickr_${settings.paper}`,
         thumbnailJpg: await thumbnail('image/jpeg'),
       });
       await deliver(new Blob([bytes], { type: 'application/octet-stream' }), `${base}.goodnotes`);
@@ -915,6 +959,7 @@ async function exportAs(kind) {
       const bytes = buildPdf(current.pages, current.lines, { editable: kind === 'ink', title });
       await deliver(new Blob([bytes], { type: 'application/pdf' }), `${base}${kind === 'ink' ? '-striche' : ''}.pdf`);
     }
+    selectTool('hand');
   } catch (err) {
     console.error(err);
     alert('Export fehlgeschlagen: ' + (err.message || err));

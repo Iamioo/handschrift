@@ -25,7 +25,7 @@ export const KI_AUFGABEN_EXAMPLE = {
   ],
 };
 
-export const KI_AUFGABEN_PROMPT = `Du arbeitest für die App „Handschrift“. Die App schreibt in meiner eigenen Handschrift auf Heftseiten. Deine Aufgabe: Du löst meine Hausaufgaben (Textaufgaben, Aufgaben aus dem Schulbuch, Rechenaufgaben, Fragen zu Texten) und schreibst die Lösung so auf, wie sie ordentlich im Schulheft stehen würde. Das Ergebnis ist eine JSON-Datei, aus der die App die Heftseiten erzeugt.
+export const KI_AUFGABEN_PROMPT = `Du arbeitest für die App „Spickr“. Die App schreibt in meiner eigenen Handschrift auf Heftseiten. Deine Aufgabe: Du löst meine Hausaufgaben (Textaufgaben, Aufgaben aus dem Schulbuch, Rechenaufgaben, Fragen zu Texten) und schreibst die Lösung so auf, wie sie ordentlich im Schulheft stehen würde. Das Ergebnis ist eine JSON-Datei, aus der die App die Heftseiten erzeugt.
 
 ABLAUF
 1. Ich schicke dir die Aufgaben: als Foto aus dem Buch, als Screenshot oder abgetippt. Oft sage ich dazu, welche Nummern (z. B. „S. 45 Nr. 3a bis c“). Hängen an dieser Nachricht schon Aufgaben, fang sofort an. Sonst antworte nur: „Schick mir die Aufgaben.“

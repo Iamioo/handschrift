@@ -7,6 +7,22 @@ export const GOOGLE_CLIENT_ID = '361344395322-op1irc0kat6jo28cjsok1ijlgne6ngk6.a
 const box = document.getElementById('auth');
 let me = null;          // Antwort von /api/me, solange angemeldet
 let apiOnline = false;  // false: keine API erreichbar, dann gibt es keine Grenze
+let checked = false;    // true, sobald /api/me geantwortet hat oder feststeht, dass es keine API gibt
+
+// Meldet der App, dass sich Anmeldung oder Versuche geändert haben.
+function changed() {
+  document.dispatchEvent(new Event('spickr-auth'));
+}
+
+// Grund, warum die Vorschau gesperrt ist, oder null, wenn sie frei ist.
+export function previewLock() {
+  if (!checked) return 'Anmeldung wird geprüft …';
+  if (!apiOnline) return null;
+  if (!me) return 'Melde dich oben rechts mit Google an, um das Blatt in deiner Schrift zu sehen. Angemeldet hast du jeden Tag 3 kostenlose Versuche.';
+  if (me.banned) return banText(me);
+  if (me.unlimited || me.remaining > 0) return null;
+  return 'Deine Versuche für heute sind aufgebraucht. Morgen hast du wieder 3.';
+}
 
 async function api(path, body) {
   const res = await fetch(path, body === undefined
@@ -48,6 +64,7 @@ function showUser(u) {
   box.append(btn);
   if (dialog && dialog.open) fillProfile();
   if (u.warnings && u.warnings.length) showWarnings(u.warnings);
+  changed();
 }
 
 function formatDate(unixSeconds) {
@@ -101,6 +118,7 @@ function loadGis() {
 async function showLogin(message) {
   me = null;
   box.replaceChildren();
+  changed();
   if (!GOOGLE_CLIENT_ID) return;
   try {
     await loadGis();
@@ -250,14 +268,17 @@ export async function useAttempt() {
 }
 
 async function start() {
-  if (!box) return;
+  if (!box) { checked = true; return; }
   let data;
   try {
     data = await api('/api/me');
   } catch {
-    return; // keine API erreichbar, Seite läuft ohne Anmeldung weiter
+    checked = true; // keine API erreichbar, Seite läuft ohne Anmeldung weiter
+    changed();
+    return;
   }
   apiOnline = true;
+  checked = true;
   if (data.loggedIn) showUser(data); else showLogin();
 }
 

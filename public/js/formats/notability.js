@@ -31,7 +31,7 @@ function toCubic(pts) {
   return out;
 }
 
-export function buildNotability(pages, { name = 'Handschrift', pdfName } = {}) {
+export function buildNotability(pages, { name = 'Spickr', pdfName } = {}) {
   // Die PDF-Seiten werden auf Blattbreite skaliert und liegen ohne Abstand untereinander.
   const k = NB_WIDTH / PAGE.w;
   const ox = 0;
@@ -234,7 +234,7 @@ export function notePackageName(name) {
     .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
     .replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss')
     .normalize('NFKD').replace(/[^A-Za-z0-9 _-]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
-  return t || 'Handschrift';
+  return t || 'Spickr';
 }
 
 // Suchindizes zur PDF, wie Notability sie neben der Notiz ablegt.

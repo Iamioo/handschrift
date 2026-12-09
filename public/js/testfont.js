@@ -139,20 +139,20 @@ function densify(pts, step = 0.02) {
   return out;
 }
 
-function variant(shape, rnd) {
-  const slant = 0.14 + (rnd() - 0.5) * 0.08;   // leichte Rechtsneigung
-  const sx = 1 + (rnd() - 0.5) * 0.1;
-  const sy = 1 + (rnd() - 0.5) * 0.08;
+function variant(shape, rnd, plain = false) {
+  const slant = plain ? 0 : 0.14 + (rnd() - 0.5) * 0.08;   // leichte Rechtsneigung
+  const sx = plain ? 1 : 1 + (rnd() - 0.5) * 0.1;
+  const sy = plain ? 1 : 1 + (rnd() - 0.5) * 0.08;
   const strokes = shape.map((s) => {
     const pts = densify(s);
     const fx = 2 + rnd() * 3, fy = 2 + rnd() * 3, px = rnd() * 6, py = rnd() * 6;
-    const amp = 0.006 + rnd() * 0.006;
+    const amp = plain ? 0 : 0.006 + rnd() * 0.006;
     return pts.map(([x, y], i) => {
       const t = pts.length > 1 ? i / (pts.length - 1) : 0.5;
       const wx = Math.sin(t * fx + px) * amp;
       const wy = Math.sin(t * fy + py) * amp;
       const yy = y * sy + wy;
-      const p = 0.35 + 0.45 * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.05));
+      const p = plain ? 0.6 : 0.35 + 0.45 * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.05));
       return [x * sx - yy * slant + wx, yy, Math.round(p * 100) / 100];
     });
   });
@@ -166,5 +166,16 @@ export function makeTestFont(variants = 3, seed = 7) {
   for (const [ch, shape] of Object.entries(SHAPES)) {
     f.glyphs[ch] = Array.from({ length: variants }, () => variant(shape, rnd));
   }
+  return f;
+}
+
+// Gerade Druckschrift ohne Wackeln. Die Vorschau nutzt sie, solange jemand nicht angemeldet ist
+// oder keine Versuche mehr hat.
+export function makePrintFont() {
+  const rnd = mulberry32(1);
+  const f = newFont('Druckschrift');
+  f.id = 'druckschrift';
+  f.passes = 1;
+  for (const [ch, shape] of Object.entries(SHAPES)) f.glyphs[ch] = [variant(shape, rnd, true)];
   return f;
 }

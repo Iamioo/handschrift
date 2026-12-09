@@ -46,7 +46,7 @@ export function buildTemplatePdf(chars, copies) {
     if (!pg.title) {
       perPass[c.pass] = (perPass[c.pass] || 0) + 1;
       pg.title = true;
-      pg.ops += `BT /F1 11 Tf 0.45 g ${n(MARGIN)} ${n(H - MARGIN - 12)} Td (${pdfText(`Handschrift-Vorlage  -  Durchgang ${c.pass + 1}  -  Seite ${perPass[c.pass]}   (grau nachschreiben, schwarzer Stift)`)}) Tj ET\n`;
+      pg.ops += `BT /F1 11 Tf 0.45 g ${n(MARGIN)} ${n(H - MARGIN - 12)} Td (${pdfText(`Spickr-Vorlage  -  Durchgang ${c.pass + 1}  -  Seite ${perPass[c.pass]}   (grau nachschreiben, schwarzer Stift)`)}) Tj ET\n`;
     }
     const y = (v) => n(H - v);
     const x1 = c.x + 3, x2 = c.x + c.w - 3;
@@ -70,7 +70,7 @@ export function buildTemplatePdf(chars, copies) {
   const json = JSON.stringify({ v: L.v, page: L.page, em: L.em, cells: L.cells.map((c) => [c.page, c.pass, c.ch, +c.x.toFixed(2), +c.base.toFixed(2), +c.w.toFixed(2)]) });
   const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)));
   const comment = MARK + b64;
-  return { bytes: buildPdf(pages, [], { title: 'Handschrift-Vorlage', size: A4, comment }), layout: L };
+  return { bytes: buildPdf(pages, [], { title: 'Spickr-Vorlage', size: A4, comment }), layout: L };
 }
 
 function parseMarker(pdfBytes) {
@@ -138,7 +138,7 @@ async function importGoodnotes(files, font) {
     const L = parseMarker(await load());
     if (L) { layout = L; attId = name.slice('attachments/'.length); break; }
   }
-  if (!layout) throw new Error('In dieser GoodNotes-Datei steckt keine Handschrift-Vorlage. Importiere die Vorlage-PDF in GoodNotes, schreib darauf und exportiere dann das Notizbuch.');
+  if (!layout) throw new Error('In dieser GoodNotes-Datei steckt keine Spickr-Vorlage. Importiere die Vorlage-PDF in GoodNotes, schreib darauf und exportiere dann das Notizbuch.');
 
   const templates = new Map(), pages = new Map();
   for (const rec of readDelimited((await get('index.events.pb')) || new Uint8Array(0))) {
@@ -235,7 +235,7 @@ async function importNotability(files, font) {
     if (/\/PDFs\//.test(name) && !layout) layout = parseMarker(await load());
     if (name.endsWith('/Session.plist')) sessionName = name;
   }
-  if (!layout) throw new Error('In dieser Notability-Notiz steckt keine Handschrift-Vorlage. Importiere die Vorlage-PDF in Notability, schreib darauf und exportiere dann die Notiz.');
+  if (!layout) throw new Error('In dieser Notability-Notiz steckt keine Spickr-Vorlage. Importiere die Vorlage-PDF in Notability, schreib darauf und exportiere dann die Notiz.');
   const { R, root } = keyedArchive(readBplist(await files.get(sessionName)()));
   const rich = R(root.richText);
   const sh = R(R(rich['Handwriting Overlay']).SpatialHash);

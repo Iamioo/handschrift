@@ -42,7 +42,7 @@ export function fontToFile(font) {
 export function fontFromFile(text) {
   const data = JSON.parse(text);
   if (data.format !== FILE_FORMAT || !data.font || typeof data.font.glyphs !== 'object') {
-    throw new Error('Das ist keine Handschrift-Datei.');
+    throw new Error('Das ist keine Spickr-Schriftdatei.');
   }
   const f = data.font;
   return { ...newFont(f.name || 'Importiert'), passes: f.passes || 0, glyphs: f.glyphs };

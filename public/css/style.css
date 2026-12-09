@@ -206,3 +206,11 @@ a.button { text-decoration: none; color: var(--text); }
 .adm-list { padding-left: 20px; font-size: 14px; }
 .adm-list li { margin-bottom: 4px; }
 .admin .warn { color: var(--warn); }
+
+/* Gesperrte Vorschau: ohne Anmeldung oder ohne Versuche */
+.lock-note {
+  position: sticky; top: 130px; z-index: 4; max-width: 520px; margin: 0 auto 12px; padding: 14px 16px;
+  background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; text-align: center; font-weight: 600;
+}
+.pages.locked .page { filter: blur(6px); user-select: none; -webkit-user-select: none; pointer-events: none; }
+.toolbar button:disabled { opacity: .45; }

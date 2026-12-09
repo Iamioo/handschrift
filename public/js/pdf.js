@@ -63,7 +63,7 @@ function pdfDate(d = new Date()) {
 
 // scale: Seitenmaß in der PDF = Blattmaß * scale (Inhalt wird mitskaliert). GoodNotes rechnet PDF-Punkte
 // mit 11/6 in Blattmaße um; seine eigenen Papier-PDFs sind darum 455,04 pt breit für ein 834,24 breites Blatt.
-export function buildPdf(pages, lines, { editable = false, title = 'Handschrift', size = PAGE, comment = '', scale = 1 } = {}) {
+export function buildPdf(pages, lines, { editable = false, title = 'Spickr', size = PAGE, comment = '', scale = 1 } = {}) {
   const W = size.w, H = size.h;
   const sc = String(Math.round(scale * 1e6) / 1e6);
   const objs = [null, null]; // 1: Katalog, 2: Seitenbaum
@@ -127,7 +127,7 @@ ${c}Q
         const avgW = strokes.reduce((a, s) => a + s.w, 0) / strokes.length;
         annots.push(add(
           `<< /Type /Annot /Subtype /Ink /Rect [${rect}] /InkList [${ink}] /BS << /Type /Border /W ${n(avgW)} /S /S >> ` +
-          `/C [${n(r)} ${n(g)} ${n(b)}] /CA 1 /F 4 /NM (hs-${pi}-${ai++}) /M (${now}) /T (Handschrift) ` +
+          `/C [${n(r)} ${n(g)} ${n(b)}] /CA 1 /F 4 /NM (hs-${pi}-${ai++}) /M (${now}) /T (Spickr) ` +
           `/P ${pageId} 0 R /AP << /N ${apId} 0 R >> >>`
         ));
       }
@@ -140,7 +140,7 @@ ${c}Q
 
   objs[0] = '<< /Type /Catalog /Pages 2 0 R >>';
   objs[1] = `<< /Type /Pages /Kids [${pageIds.map((i) => i + ' 0 R').join(' ')}] /Count ${pageIds.length} >>`;
-  const infoId = add(`<< /Title (${ascii(title)}) /Producer (Handschrift Web-App) /CreationDate (${now}) >>`);
+  const infoId = add(`<< /Title (${ascii(title)}) /Producer (Spickr) /CreationDate (${now}) >>`);
 
   let out = '%PDF-1.7\n%\xe2\xe3\xcf\xd3\n' + (comment ? comment.split('\n').map((l) => '%' + l).join('\n') + '\n' : '');
   const offsets = [];
