@@ -25,5 +25,8 @@
   // Variablen aus dem Dashboard (z. B. GOOGLE_CLIENT_ID) beim Deploy nicht löschen.
   "keep_vars": true,
 
+  // Stündlich Konten löschen, deren 24-Stunden-Frist abgelaufen ist.
+  "triggers": { "crons": ["17 * * * *"] },
+
   "observability": { "enabled": true }
 }

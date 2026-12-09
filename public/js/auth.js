@@ -65,6 +65,20 @@ function showUser(u) {
   if (dialog && dialog.open) fillProfile();
   if (u.warnings && u.warnings.length) showWarnings(u.warnings);
   changed();
+  greet();
+}
+
+// Einmal pro Seitenaufruf: Ohne Benutzernamen (neues Konto) oder mit beantragter Löschung öffnet sich das Profil.
+let greeted = false;
+function greet() {
+  if (greeted || !me) return;
+  greeted = true;
+  if (me.deleteAt) openProfile();
+  else if (!me.username) openProfile('Willkommen bei Spickr! Wähle jetzt deinen Benutzernamen. Du kannst ihn später jederzeit ändern.');
+}
+
+function formatDateTime(unixSeconds) {
+  return new Date(unixSeconds * 1000).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 }
 
 function formatDate(unixSeconds) {
@@ -173,6 +187,12 @@ function buildDialog() {
       <p id="pf-uses"></p>
       <p class="muted small">Ein Versuch heißt: ein erzeugtes Dokument exportieren. Exportierst du dasselbe Dokument in weiteren Formaten, kostet das nichts extra. Um Mitternacht gibt es neue Versuche.</p>
       <p id="pf-admin" hidden><a href="/admin" class="button">Admin-Bereich öffnen</a></p>
+      <h3>Konto</h3>
+      <p id="pf-delete-note" class="small warn" hidden></p>
+      <div class="row">
+        <button type="button" id="pf-restore" class="primary" hidden>Löschen abbrechen</button>
+        <button type="button" id="pf-delete" class="danger">Konto löschen</button>
+      </div>
       <div class="row">
         <button type="button" id="pf-logout">Abmelden</button>
         <button value="close">Schließen</button>
@@ -195,6 +215,32 @@ function buildDialog() {
       msg.textContent = err.message;
     } finally {
       btn.disabled = false;
+    }
+  });
+
+  dialog.querySelector('#pf-delete').addEventListener('click', async () => {
+    if (!confirm('Konto wirklich löschen? Du wirst abgemeldet. Nach 24 Stunden sind dein Benutzername, deine Versuche und alles andere zu deinem Konto gelöscht. Bis dahin kannst du dich wieder anmelden und die Löschung abbrechen.')) return;
+    let res;
+    try {
+      res = await api('/api/account/delete', {});
+    } catch (err) {
+      alert('Das hat nicht geklappt: ' + err.message);
+      return;
+    }
+    dialog.close();
+    if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+    showLogin();
+    alert(`Dein Konto wird am ${formatDateTime(res.deleteAt)} gelöscht. Danach kannst du dich mit derselben E-Mail neu registrieren.`);
+  });
+
+  dialog.querySelector('#pf-restore').addEventListener('click', async () => {
+    try {
+      showUser(await api('/api/account/restore', {}));
+      const msg = dialog.querySelector('#pf-msg');
+      msg.className = 'small muted';
+      msg.textContent = 'Die Löschung ist abgebrochen. Dein Konto bleibt bestehen.';
+    } catch (err) {
+      alert('Das hat nicht geklappt: ' + err.message);
     }
   });
 
@@ -224,13 +270,21 @@ function fillProfile() {
   ban.hidden = !me.banned;
   if (me.banned) ban.textContent = banText(me);
   dialog.querySelector('#pf-admin').hidden = !(me.role === 'admin' || me.role === 'moderator');
+  const note = dialog.querySelector('#pf-delete-note');
+  note.hidden = !me.deleteAt;
+  note.textContent = me.deleteAt ? `Du hast die Löschung beantragt. Dein Konto wird am ${formatDateTime(me.deleteAt)} gelöscht.` : '';
+  dialog.querySelector('#pf-restore').hidden = !me.deleteAt;
+  dialog.querySelector('#pf-delete').hidden = !!me.deleteAt;
 }
 
-function openProfile() {
+function openProfile(message) {
   if (!dialog) buildDialog();
-  dialog.querySelector('#pf-msg').textContent = '';
+  const msg = dialog.querySelector('#pf-msg');
+  msg.className = 'small';
+  msg.textContent = typeof message === 'string' ? message : '';
   fillProfile();
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
+  if (typeof message === 'string') dialog.querySelector('#pf-name').focus();
 }
 
 /* ---------- Versuche ---------- */

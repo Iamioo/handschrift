@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex">
   <title>Admin · Spickr</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=2026-12-09f">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-09g">
 </head>
 <body class="admin">
   <header class="topbar">
@@ -98,10 +98,22 @@
           </div>
         </div>
 
-        <h3>Verwarnungen</h3>
+        <div class="adm-head">
+          <h3>Verwarnungen</h3>
+          <button id="ud-clear-warnings" class="small-btn" data-admin-only>Alle entfernen</button>
+        </div>
         <ul id="ud-warnings" class="adm-list"></ul>
-        <h3>Verlauf</h3>
+        <div class="adm-head">
+          <h3>Verlauf</h3>
+          <button id="ud-clear-history" class="small-btn" data-admin-only>Verlauf löschen</button>
+        </div>
         <ul id="ud-log" class="adm-list"></ul>
+
+        <div class="adm-box adm-danger" data-admin-only>
+          <h3>Konto löschen</h3>
+          <p class="muted small">Löscht das Konto sofort mit Benutzername, Versuchen, Verwarnungen und Verlauf. Mit derselben E-Mail kann sich die Person danach neu registrieren.</p>
+          <div class="row"><button id="ud-delete" class="danger">Konto sofort löschen</button></div>
+        </div>
       </section>
 
       <section class="panel">
@@ -110,6 +122,6 @@
       </section>
     </div>
   </main>
-  <script type="module" src="js/admin.js?v=2026-12-09f"></script>
+  <script type="module" src="js/admin.js?v=2026-12-09g"></script>
 </body>
 </html>

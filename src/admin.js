@@ -5,6 +5,7 @@
 
 import {
   ROLES, json, checkPost, readJson, now, today, currentUser, loadUser, isBanned, isUnlimited, freeLeft,
+  deleteUserStatements,
 } from './lib.js';
 
 const PAGE_SIZE = 50;
@@ -42,6 +43,7 @@ function adminView(u) {
     banReason: banned ? u.ban_reason || null : null,
     bannedUntil: banned ? u.banned_until ?? null : null,
     warningCount: u.warning_count ?? undefined,
+    deleteAt: u.delete_at ?? null,
   };
 }
 
@@ -177,12 +179,43 @@ async function action(request, env, actor) {
       detail = 'Entsperrt';
       break;
     }
+    case 'delete_warning': {
+      if (!isAdmin) return deny('Nur Admins können Verwarnungen entfernen.');
+      const wid = Math.trunc(Number(body.warningId));
+      const w = await env.DB.prepare('SELECT reason FROM warnings WHERE id = ?1 AND user_id = ?2').bind(wid, target.id).first();
+      if (!w) return json({ error: 'Verwarnung nicht gefunden' }, 404);
+      stmts.push(env.DB.prepare('DELETE FROM warnings WHERE id = ?1').bind(wid));
+      detail = `Verwarnung entfernt: ${w.reason}`;
+      break;
+    }
+    case 'clear_warnings': {
+      if (!isAdmin) return deny('Nur Admins können Verwarnungen entfernen.');
+      stmts.push(env.DB.prepare('DELETE FROM warnings WHERE user_id = ?1').bind(target.id));
+      detail = 'Alle Verwarnungen entfernt';
+      break;
+    }
+    case 'clear_history': {
+      if (!isAdmin) return deny('Nur Admins können den Verlauf löschen.');
+      stmts.push(env.DB.prepare('DELETE FROM admin_log WHERE target_id = ?1').bind(target.id));
+      detail = 'Verlauf gelöscht';
+      break;
+    }
+    case 'delete_account': {
+      if (!isAdmin) return deny('Nur Admins können Konten löschen.');
+      if (self) return deny('Dein eigenes Konto löschst du im Profil.');
+      if (target.role === 'admin') return deny('Admin-Konten lassen sich hier nicht löschen. Ändere zuerst die Rolle.');
+      stmts.push(...deleteUserStatements(env, target.id));
+      // Kein Bezug mehr zum alten Konto: Wer sich neu anmeldet, startet ohne Verlauf.
+      detail = `Konto gelöscht: ${target.username || 'ohne Namen'}`;
+      break;
+    }
     default:
       return json({ error: 'Unbekannte Aktion' }, 400);
   }
 
   stmts.push(env.DB.prepare('INSERT INTO admin_log (admin_id, target_id, action, detail) VALUES (?1, ?2, ?3, ?4)')
-    .bind(actor.id, target.id, body.action, detail));
+    .bind(actor.id, body.action === 'delete_account' ? null : target.id, body.action, detail));
   await env.DB.batch(stmts);
-  return json({ ok: true, user: adminView(await loadUser(env, target.id)) });
+  const after = await loadUser(env, target.id);
+  return json({ ok: true, user: after ? adminView(after) : null });
 }

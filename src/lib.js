@@ -7,6 +7,8 @@ export const FREE_PER_DAY = 3;
 // Diese Rollen haben keine Tagesgrenze.
 export const UNLIMITED_ROLES = ['admin', 'moderator'];
 export const ROLES = ['user', 'moderator', 'admin'];
+// So lange nach dem Antrag bleibt ein Konto bestehen, bevor es gelöscht wird.
+export const DELETE_DELAY = 24 * 60 * 60;
 
 export function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -71,6 +73,25 @@ export function loadUser(env, id) {
   return env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(id).first();
 }
 
+// Anweisungen, die ein Konto mit allem entfernen, was daran hängt.
+// Einträge im Admin-Protokoll, die der Nutzer selbst als Admin geschrieben hat, bleiben stehen.
+export function deleteUserStatements(env, id) {
+  return [
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(id),
+    env.DB.prepare('DELETE FROM warnings WHERE user_id = ?1').bind(id),
+    env.DB.prepare('DELETE FROM admin_log WHERE target_id = ?1').bind(id),
+    env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(id),
+  ];
+}
+
+// Löscht alle Konten, deren Frist abgelaufen ist. Läuft stündlich (Cron) und vor jeder Anmeldung.
+export async function purgeDueAccounts(env) {
+  const { results } = await env.DB.prepare('SELECT id FROM users WHERE delete_at IS NOT NULL AND delete_at <= ?1')
+    .bind(now()).all();
+  for (const { id } of results) await env.DB.batch(deleteUserStatements(env, id));
+  return results.length;
+}
+
 export function isBanned(user) {
   return !!user.banned && (user.banned_until == null || user.banned_until > now());
 }
@@ -103,6 +124,7 @@ export function publicUser(user, warnings = []) {
     banned,
     banReason: banned ? user.ban_reason || null : null,
     bannedUntil: banned ? user.banned_until ?? null : null,
+    deleteAt: user.delete_at ?? null,
     warnings,
   };
 }

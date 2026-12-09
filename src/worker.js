@@ -4,7 +4,7 @@ import { providers } from './providers/index.js';
 import { handleAdmin } from './admin.js';
 import {
   COOKIE, SESSION_DAYS, FREE_PER_DAY, json, checkPost, readJson, readCookie, hash, now, today,
-  currentUser, loadUser, isBanned, isUnlimited, publicUser,
+  currentUser, loadUser, isBanned, isUnlimited, publicUser, DELETE_DELAY, purgeDueAccounts,
 } from './lib.js';
 
 // Benutzername: 3 bis 20 Zeichen, Buchstaben (auch Umlaute), Ziffern, Punkt, Unterstrich, Bindestrich.
@@ -24,6 +24,11 @@ export default {
     }
     return env.ASSETS.fetch(request);
   },
+
+  // Cron (siehe wrangler.jsonc): Konten löschen, deren 24 Stunden abgelaufen sind.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(purgeDueAccounts(env).then((n) => { if (n) console.log(`${n} Konten gelöscht`); }));
+  },
 };
 
 async function handleApi(request, env, url) {
@@ -36,6 +41,8 @@ async function handleApi(request, env, url) {
   if (pathname === '/api/use' && method === 'POST') return useAttempt(request, env);
   if (pathname === '/api/profile' && method === 'POST') return saveProfile(request, env);
   if (pathname === '/api/warnings/seen' && method === 'POST') return warningsSeen(request, env);
+  if (pathname === '/api/account/delete' && method === 'POST') return requestDelete(request, env);
+  if (pathname === '/api/account/restore' && method === 'POST') return cancelDelete(request, env);
 
   const login = pathname.match(/^\/api\/login\/([a-z]+)$/);
   if (login && method === 'POST') return loginWith(login[1], request, env);
@@ -62,6 +69,8 @@ async function loginWith(providerId, request, env) {
   }
 
   const userId = `${provider.id}:${identity.sub}`;
+  // Ist die Frist eines gelöschten Kontos abgelaufen, entsteht hier ein ganz neues Konto.
+  await purgeDueAccounts(env);
   await env.DB.prepare(
     `INSERT INTO users (id, provider, email) VALUES (?1, ?2, ?3)
      ON CONFLICT(id) DO UPDATE SET email = excluded.email`
@@ -157,6 +166,33 @@ async function warningsSeen(request, env) {
   await env.DB.prepare("UPDATE warnings SET seen_at = datetime('now') WHERE user_id = ?1 AND seen_at IS NULL")
     .bind(user.id).run();
   return json({ ok: true });
+}
+
+// POST /api/account/delete: Löschung beantragen. Nach 24 Stunden ist das Konto weg.
+// Bis dahin meldet die Anmeldung den Termin, und der Nutzer kann die Löschung abbrechen.
+async function requestDelete(request, env) {
+  const bad = checkPost(request);
+  if (bad) return bad;
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: 'Nicht angemeldet' }, 401);
+  const deleteAt = user.delete_at ?? now() + DELETE_DELAY;
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET delete_at = ?2 WHERE id = ?1').bind(user.id, deleteAt),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(user.id),
+  ]);
+  return json({ loggedIn: false, deleteAt }, 200, {
+    'Set-Cookie': `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+  });
+}
+
+// POST /api/account/restore: beantragte Löschung abbrechen.
+async function cancelDelete(request, env) {
+  const bad = checkPost(request);
+  if (bad) return bad;
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: 'Nicht angemeldet' }, 401);
+  await env.DB.prepare('UPDATE users SET delete_at = NULL WHERE id = ?1').bind(user.id).run();
+  return json(publicUser(await loadUser(env, user.id), await unseenWarnings(env, user.id)));
 }
 
 async function unseenWarnings(env, userId) {

@@ -49,6 +49,7 @@ function usesText(u) {
 }
 
 function statusText(u) {
+  if (u.deleteAt) return `Löschung am ${formatUnix(u.deleteAt)}`;
   if (u.banned) return u.bannedUntil ? `Gesperrt bis ${formatUnix(u.bannedUntil)}` : 'Dauerhaft gesperrt';
   if (u.warningCount) return `${u.warningCount} Verwarnung${u.warningCount === 1 ? '' : 'en'}`;
   return 'Aktiv';
@@ -104,6 +105,7 @@ function renderDetail(data) {
   status.textContent = u.banned
     ? `${statusText(u)}. Grund: ${u.banReason || 'keiner angegeben'}`
     : `Versuche heute: ${u.unlimited ? 'unbegrenzt' : `${u.freeLeft} von 3 frei, ${u.bonus} Bonus`}`;
+  if (u.deleteAt) status.textContent += `. Der Nutzer hat die Löschung beantragt, sie erfolgt am ${formatUnix(u.deleteAt)}.`;
   $('ud-unlimited').textContent = u.unlimitedFlag ? 'Unbegrenzt ausschalten' : 'Unbegrenzt einschalten';
   $('ud-role').value = u.role;
 
@@ -117,9 +119,19 @@ function renderDetail(data) {
   $('ud-unban').disabled = !u.banned;
 
   const wl = $('ud-warnings');
-  wl.replaceChildren(...(data.warnings.length ? data.warnings.map((w) => el('li',
-    `${formatSql(w.created_at)}: ${w.reason} (von ${w.by_name || w.by_email || 'unbekannt'}${w.seen_at ? ', gelesen' : ', noch nicht gelesen'})`))
-    : [el('li', 'Keine Verwarnungen.', 'muted')]));
+  wl.replaceChildren(...(data.warnings.length ? data.warnings.map((w) => {
+    const li = el('li',
+      `${formatSql(w.created_at)}: ${w.reason} (von ${w.by_name || w.by_email || 'unbekannt'}${w.seen_at ? ', gelesen' : ', noch nicht gelesen'}) `);
+    if (isAdmin) {
+      const x = el('button', 'Entfernen', 'small-btn');
+      x.addEventListener('click', () => act({ action: 'delete_warning', warningId: w.id }, 'Verwarnung entfernt.'));
+      li.append(x);
+    }
+    return li;
+  }) : [el('li', 'Keine Verwarnungen.', 'muted')]));
+  $('ud-clear-warnings').disabled = !data.warnings.length;
+  $('ud-clear-history').disabled = !data.log.length;
+  $('ud-delete').disabled = self || u.role === 'admin';
 
   const ll = $('ud-log');
   ll.replaceChildren(...(data.log.length ? data.log.map((l) => el('li',
@@ -132,7 +144,15 @@ async function act(payload, okText) {
   msg.className = 'small';
   msg.textContent = '';
   try {
-    await api('/api/admin/action', { id: selected.id, ...payload });
+    const res = await api('/api/admin/action', { id: selected.id, ...payload });
+    if (!res.user) {
+      // Konto gelöscht
+      selected = null;
+      $('adm-detail').hidden = true;
+      await Promise.all([loadUsers(), loadLog()]);
+      $('adm-count').textContent += `. ${okText}`;
+      return;
+    }
     await Promise.all([openUser(selected.id), loadUsers(), loadLog()]);
     msg.className = 'small muted';
     msg.textContent = okText;
@@ -147,7 +167,7 @@ async function act(payload, okText) {
 async function loadLog() {
   const { log } = await api('/api/admin/log');
   $('adm-log').replaceChildren(...(log.length ? log.map((l) => el('li',
-    `${formatSql(l.created_at)}: ${l.by_name || l.by_email || 'unbekannt'} bei ${l.target_name || l.target_email || l.target_id || 'unbekannt'}: ${l.detail || l.action}`))
+    `${formatSql(l.created_at)}: ${l.by_name || l.by_email || 'unbekannt'}${l.target_id ? ` bei ${l.target_name || l.target_email || l.target_id}` : ''}: ${l.detail || l.action}`))
     : [el('li', 'Noch keine Aktionen.', 'muted')]));
 }
 
@@ -180,6 +200,16 @@ $('ud-ban').addEventListener('click', () => {
   act({ action: 'ban', reason, days }, 'Nutzer gesperrt.').then(() => { $('ud-ban-reason').value = ''; });
 });
 $('ud-unban').addEventListener('click', () => act({ action: 'unban' }, 'Nutzer entsperrt.'));
+$('ud-clear-warnings').addEventListener('click', () => {
+  if (confirm(`Alle Verwarnungen von ${displayName(selected)} entfernen?`)) act({ action: 'clear_warnings' }, 'Alle Verwarnungen entfernt.');
+});
+$('ud-clear-history').addEventListener('click', () => {
+  if (confirm(`Den Verlauf von ${displayName(selected)} löschen?`)) act({ action: 'clear_history' }, 'Verlauf gelöscht.');
+});
+$('ud-delete').addEventListener('click', () => {
+  if (!confirm(`Das Konto von ${displayName(selected)} sofort und endgültig löschen? Das lässt sich nicht rückgängig machen.`)) return;
+  act({ action: 'delete_account' }, `Konto von ${displayName(selected)} gelöscht.`);
+});
 
 async function start() {
   try {
