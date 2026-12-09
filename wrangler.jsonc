@@ -16,8 +16,8 @@
     {
       "binding": "DB",
       "database_name": "spickr",
-      // Nach dem Anlegen der Datenbank im Cloudflare-Dashboard hier die ID eintragen.
-      "database_id": "HIER-DIE-DATABASE-ID-EINTRAGEN",
+      // ID der D1-Datenbank "spickr" aus dem Cloudflare-Dashboard.
+      "database_id": "9c8c42ac-7c59-4efc-b14b-15d8b4216bb6",
       "migrations_dir": "migrations"
     }
   ],
