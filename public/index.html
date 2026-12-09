@@ -12,13 +12,13 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=2026-12-10i">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-10l">
   <script>
     // Versionsnummer bei jeder Änderung an JS- oder CSS-Dateien erhöhen (auch oben beim Stylesheet).
     // Safari hält Dateien sonst bis zu zehn Minuten im Cache und mischt alte und neue Skripte.
-    window.HS_VERSION = '2026-12-10i';
+    window.HS_VERSION = '2026-12-10l';
     (() => {
-      const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben', 'auth', 'lernen', 'home', 'feedback',
+      const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben', 'auth', 'lernen', 'home', 'feedback', 'fontstyle', 'paperstyle',
         'formats/goodnotes', 'formats/zip', 'formats/bplist', 'formats/md5', 'formats/readers', 'formats/notability'];
       const imports = {};
       for (const f of files) {
@@ -214,8 +214,9 @@
         </div>
         <div class="row center small">
           <label><input type="checkbox" id="cap-auto"> Automatisch weiter nach dem Absetzen</label>
+          <label><input type="checkbox" id="cap-guide"> Vorlage anzeigen</label>
         </div>
-        <p class="muted small center">Schreib den Buchstaben auf die Grundlinie (dunkle Linie). Kleinbuchstaben reichen bis zur gestrichelten Mittellinie. Leer lassen und „Weiter“ überspringt ein Zeichen.</p>
+        <p class="muted small center">Schreib den Buchstaben auf die Grundlinie (dunkle Linie). Der blasse Buchstabe zeigt dir die Größe: Großbuchstaben reichen bis zur oberen Linie, Kleinbuchstaben bis zur gestrichelten Mittellinie. Leer lassen und „Weiter“ überspringt ein Zeichen.</p>
       </div>
       <div class="panel">
         <h3>Übersicht</h3>
@@ -394,8 +395,12 @@
             <div class="seg" id="t-preset" role="group" aria-label="Blatt">
               <button type="button" data-preset="notability">Notability</button>
               <button type="button" data-preset="goodnotes">GoodNotes</button>
+              <button type="button" data-preset="custom">Eigenes</button>
             </div></div>
-            <div class="seg-row"><span class="ctl-label">Papier</span>
+            <div class="seg-row" id="t-custom-row" hidden><span class="ctl-label">Papier</span>
+              <div class="custom-paper"><span id="t-custom-desc"></span><button type="button" id="t-custom-edit">Ändern</button></div>
+            </div>
+            <div class="seg-row" id="t-paper-row"><span class="ctl-label">Papier</span>
             <div class="seg" id="t-paper-seg" role="group" aria-label="Papier">
               <button type="button" data-paper="blank">Blanko</button>
               <button type="button" data-paper="lined">Liniert</button>

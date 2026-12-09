@@ -91,6 +91,10 @@ export const DEFAULT_OPTS = {
 // adv ist der Vorschub in em (mal Schriftgröße = Punkte).
 export function makeGlyphMaker(font, o, rnd, missing) {
   const v = o.variation;
+  // Schriftstil (fontstyle.js): Neigung in Grad, Breite, wie stark die Grundlinie hüpft.
+  const shear = Math.tan(((o.slant || 0) * Math.PI) / 180);
+  const wx = o.widthScale || 1;
+  const wobble = o.wobble ?? 1;
   const lastVar = {};
   return (ch) => {
     const L = lookup(font, ch);
@@ -105,19 +109,20 @@ export function makeGlyphMaker(font, o, rnd, missing) {
     const vr = vars[idx];
     const sc = 1 + (rnd() - 0.5) * 2 * 0.06 * v;
     const rot = (rnd() - 0.5) * 2 * 0.045 * v;
-    const dy = (rnd() - 0.5) * 2 * 0.03 * v;
+    const dy = (rnd() - 0.5) * 2 * 0.03 * v * wobble;
     const extra = (rnd() - 0.5) * 2 * 0.03 * v;
     const strokes = L.dots ? vr.strokes.concat(umlautDots(vr, L.upper, rnd)) : vr.strokes;
-    return { strokes, sc, rot, dy, adv: vr.w * sc + o.letterSpacing + extra };
+    return { strokes, sc, rot, dy, wx, shear, adv: vr.w * sc * wx + o.letterSpacing + extra };
   };
 }
 
 // Punkte eines Zeichens auf der Seite. x: linker Rand, y: Grundlinie, slope: Neigung der Zeile ab slopeX.
 export function glyphPoints(gl, x, y, size, slope = 0, slopeX = x) {
   const cos = Math.cos(gl.rot), sin = Math.sin(gl.rot);
+  const wx = gl.wx || 1, shear = gl.shear || 0;
   return gl.strokes.map((s) => s.map(([px, py, p]) => {
-    const ex = (px * cos - py * sin) * gl.sc;
     const ey = (px * sin + py * cos) * gl.sc;
+    const ex = (px * cos - py * sin) * gl.sc * wx - ey * shear; // y nach oben ist negativ: Neigung nach rechts
     const X = x + ex * size;
     const Y = y + (gl.dy + ey) * size + (X - slopeX) * slope;
     return [Math.round(X * 100) / 100, Math.round(Y * 100) / 100, p];
@@ -129,7 +134,8 @@ export function layout(text, font, o) {
   const v = o.variation;
   const size = o.size;
   const lh = size * o.lineHeight;
-  const left = o.margin, right = PAGE.w - o.margin, top = o.margin, bottom = PAGE.h - o.margin;
+  const left = o.marginLeft ?? o.margin, right = PAGE.w - (o.marginRight ?? o.margin);
+  const top = o.marginTop ?? o.margin, bottom = PAGE.h - (o.marginBottom ?? o.margin);
   // Schriften aus einer beschriebenen Vorlage bringen ihre eigene Strichdicke mit (font.penEm).
   const penW = (font.penEm || PEN_EM) * o.penScale * size;
   const pages = [];
@@ -137,7 +143,8 @@ export function layout(text, font, o) {
   const glyph = makeGlyphMaker(font, o, rnd, missing);
   let page, y, x = left, slope = 0, gid = 0;
 
-  const newSlope = () => { slope = (rnd() - 0.5) * 2 * 0.01 * v; };
+  const drift = Math.tan(((o.drift || 0) * Math.PI) / 180);
+  const newSlope = () => { slope = -drift + (rnd() - 0.5) * 2 * 0.01 * v; };
   const newPage = () => { page = { strokes: [] }; pages.push(page); y = top + size; };
   const newLine = () => {
     x = left; y += lh; newSlope();
@@ -200,24 +207,42 @@ export const LINE_COLORS = {
   gray: { hex: '#d0d2d3', label: 'Grau (GoodNotes)' },
   black: { hex: '#000000', label: 'Schwarz' },
 };
-export const PAPER = { color: LINE_COLORS.blue.hex, width: 0.5 };
-export function setPaperStyle(key, width) {
-  PAPER.color = (LINE_COLORS[key] || LINE_COLORS.blue).hex;
+export const PAPER = { color: LINE_COLORS.blue.hex, width: 0.5, bg: '#ffffff' };
+// key: Name aus LINE_COLORS oder eine Farbe wie "#a3b7d3" (eigenes Blatt). bg: Papierfarbe.
+export function setPaperStyle(key, width, bg = '#ffffff') {
+  PAPER.color = LINE_COLORS[key]?.hex || (/^#[0-9a-f]{6}$/i.test(key || '') ? key : LINE_COLORS.blue.hex);
   PAPER.width = width > 0 ? width : 0.5;
+  PAPER.bg = /^#[0-9a-f]{6}$/i.test(bg || '') ? bg : '#ffffff';
+}
+
+// Linien nach Stil gruppieren. Eine Linie ist [x1, y1, x2, y2] oder [x1, y1, x2, y2, { c, w, dot }].
+export function lineGroups(lines) {
+  const groups = new Map();
+  for (const l of lines) {
+    const st = l[4] || null;
+    if (!groups.has(st)) groups.set(st, { c: st?.c || PAPER.color, w: st?.w || PAPER.width, dot: !!st?.dot, lines: [] });
+    groups.get(st).lines.push(l);
+  }
+  return [...groups.values()];
 }
 
 export function drawPage(ctx, page, lines, scale) {
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = PAPER.bg || '#ffffff';
   ctx.fillRect(0, 0, PAGE.w * scale, PAGE.h * scale);
   // Hintergrundbild (Arbeitsblatt): page.bg = { img, rect: [x, y, w, h] } in Punkten
   if (page.bg?.img) {
     const [x, y, w, h] = page.bg.rect;
     ctx.drawImage(page.bg.img, x * scale, y * scale, w * scale, h * scale);
   }
-  ctx.strokeStyle = PAPER.color;
-  ctx.lineWidth = Math.max(PAPER.width * scale, 0.5);
-  ctx.beginPath();
-  for (const [x1, y1, x2, y2] of lines) { ctx.moveTo(x1 * scale, y1 * scale); ctx.lineTo(x2 * scale, y2 * scale); }
-  ctx.stroke();
+  for (const gr of lineGroups(lines)) {
+    ctx.save();
+    ctx.strokeStyle = gr.c;
+    ctx.lineWidth = Math.max(gr.w * scale, 0.5);
+    ctx.lineCap = gr.dot ? 'round' : 'butt';
+    ctx.beginPath();
+    for (const [x1, y1, x2, y2] of gr.lines) { ctx.moveTo(x1 * scale, y1 * scale); ctx.lineTo(x2 * scale, y2 * scale); }
+    ctx.stroke();
+    ctx.restore();
+  }
   for (const s of page.strokes) strokePath(ctx, s.pts, s.w * scale, s.c, ([x, y]) => [x * scale, y * scale]);
 }

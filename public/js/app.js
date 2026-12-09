@@ -20,6 +20,8 @@ import { PACKS, packChars } from './charsets.js';
 import { useAttempt, previewLock, hasUnlimited } from './auth.js';
 import { openExams, openCards } from './lernen.js';
 import { openHome } from './home.js';
+import { openFontStyle, styledOptions } from './fontstyle.js';
+import { openPaperStyle, paperSize, customPaperLines, customPaperOptions } from './paperstyle.js';
 import './feedback.js';
 
 const $ = (id) => document.getElementById(id);
@@ -143,6 +145,7 @@ function renderFontList() {
       <div class="row">
         <button data-a="use">${f.id === settings.activeId ? 'Aktiv' : 'Verwenden'}</button>
         <button data-a="write">Weiter schreiben</button>
+        <button data-a="style">Erweitert${f.stil?.an ? ' · Stil an' : ''}</button>
         <button data-a="rename">Umbenennen</button>
         <button data-a="download">Herunterladen</button>
         <button data-a="delete" class="danger">Löschen</button>
@@ -159,6 +162,7 @@ function renderFontList() {
 function fontAction(f, a) {
   if (a === 'use') { settings.activeId = f.id; persist(); renderFontList(); }
   if (a === 'write') { settings.activeId = f.id; persist(); show('capture'); }
+  if (a === 'style') openFontStyle(f, () => { persist(); renderFontList(); });
   if (a === 'rename') {
     const name = prompt('Neuer Name', f.name);
     if (name) { f.name = name.trim(); persist(); renderFontList(); }
@@ -314,6 +318,7 @@ function startCapture() {
   const f = activeFont();
   if (!f) { show('fonts'); return; }
   $('cap-auto').checked = settings.auto;
+  $('cap-guide').checked = settings.guide !== false;
   if (!f.pass) f.pass = { idx: 0, added: {} };
   f.pass.idx = Math.min(f.pass.idx, charset().length - 1);
   cap.mode = 'pass';
@@ -331,6 +336,7 @@ function showChar() {
   const set = charset();
   const ch = currentChar();
   $('cap-target').textContent = ch;
+  pad.setHint(settings.guide === false ? '' : ch);
   if (cap.mode === 'single') {
     $('cap-title').textContent = `Neue Variante für „${ch}“`;
     $('cap-sub').textContent = `Schrift: ${f.name}`;
@@ -417,6 +423,7 @@ $('cap-back').addEventListener('click', back);
 $('cap-undo').addEventListener('click', () => pad.undo());
 $('cap-clear').addEventListener('click', () => pad.clear());
 $('cap-auto').addEventListener('change', (e) => { settings.auto = e.target.checked; saveSettings(settings); });
+$('cap-guide').addEventListener('change', (e) => { settings.guide = e.target.checked; saveSettings(settings); pad.setHint(settings.guide ? currentChar() : ''); });
 document.addEventListener('keydown', (e) => {
   if (settings.view !== 'capture' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
   if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); next(); }
@@ -813,13 +820,36 @@ const PRESETS = {
   goodnotes: { pageFormat: 'goodnotes', lineColor: 'gray' },
 };
 function syncSegments() {
+  const custom = !!(settings.customOn && settings.customPaper);
   document.querySelectorAll('#t-preset [data-preset]').forEach((b) => {
     const p = PRESETS[b.dataset.preset];
-    b.classList.toggle('on', p.pageFormat === settings.pageFormat && p.lineColor === settings.lineColor);
+    b.classList.toggle('on', b.dataset.preset === 'custom' ? custom : !custom && p.pageFormat === settings.pageFormat && p.lineColor === settings.lineColor);
   });
   document.querySelectorAll('#t-paper-seg [data-paper]').forEach((b) => b.classList.toggle('on', b.dataset.paper === settings.paper));
+  $('t-custom-row').hidden = !custom;
+  $('t-paper-row').hidden = custom;
+  if (custom) {
+    const arten = { blank: 'blanko', lined: 'liniert', grid: 'kariert', dots: 'Punkte' };
+    const cp = settings.customPaper;
+    $('t-custom-desc').textContent = `${cp.app !== 'andere' ? cp.app + ', ' : ''}${arten[cp.art]}`;
+  }
 }
+const editCustomPaper = () => openPaperStyle(() => settings.customPaper || null, (p) => {
+  settings.customPaper = p;
+  settings.customOn = !!p;
+  syncSegments();
+  changed();
+});
+$('t-custom-edit').addEventListener('click', editCustomPaper);
 document.querySelectorAll('#t-preset [data-preset]').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.preset === 'custom') {
+    if (!settings.customPaper) { editCustomPaper(); return; }
+    settings.customOn = true;
+    syncSegments();
+    changed();
+    return;
+  }
+  settings.customOn = false;
   Object.assign(settings, PRESETS[b.dataset.preset]);
   $('t-format').value = settings.pageFormat;
   $('t-linecolor').value = settings.lineColor;
@@ -916,6 +946,16 @@ function generate(byUser) {
   dirty = false;
   setPageFormat(settings.pageFormat, settings.orientation);
   setPaperStyle(settings.lineColor, settings.lineWidth);
+  // Eigenes Blatt (paperstyle.js): Seitengröße, Linien und Farben aus der Messung der KI.
+  const cp = settings.customOn && settings.customPaper && settings.source !== 'blatt' ? settings.customPaper : null;
+  let opts = styledOptions(f, settings);
+  if (cp) {
+    const sz = paperSize(cp);
+    const quer = settings.orientation === 'quer';
+    setPageSize(quer ? sz.h : sz.w, quer ? sz.w : sz.h);
+    setPaperStyle(cp.linienfarbe, cp.staerke, cp.papierfarbe);
+    opts = customPaperOptions(cp, opts, PAGE.w, PAGE.h);
+  }
   $('t-generate').textContent = 'Erzeugen';
   const warn = $('t-warn');
   if (!f || !Object.keys(f.glyphs).length) {
@@ -939,7 +979,7 @@ function generate(byUser) {
       const doc = parseWorksheetText(settings.blattJson);
       const r0 = Math.min(2, Math.max(0.5, sheet[0].ph / sheet[0].pw));
       setPageSize(595.28, Math.round(595.28 * r0 * 100) / 100);
-      result = layoutWorksheet(doc, f, settings, sheet);
+      result = layoutWorksheet(doc, f, styledOptions(f, settings), sheet);
       result.title = doc.titel || 'Arbeitsblatt';
       result.noPaper = true;
       $('t-ki-info').textContent = `Arbeitsblatt „${result.title}“: ${result.pages.length} ${result.pages.length === 1 ? 'Seite' : 'Seiten'}. Ändern kannst du alles unter „Arbeitsblatt“.`;
@@ -954,7 +994,7 @@ function generate(byUser) {
     try {
       const hw = settings.source === 'aufgabe';
       const doc = parseSceneText(hw ? settings.aufgabenJson : settings.kiJson);
-      result = layoutScene(doc, f, settings);
+      result = layoutScene(doc, f, opts);
       $('t-ki-info').textContent = `„${doc.titel || (hw ? 'Aufgaben' : 'Tafelbild')}“: ${result.pages.length} ${result.pages.length === 1 ? 'Seite' : 'Seiten'}. Ändern kannst du die Datei unter „Tafel & Aufgaben“.`;
       result.title = doc.titel;
     } catch (err) {
@@ -965,10 +1005,10 @@ function generate(byUser) {
       return;
     }
   } else {
-    result = layout(settings.text, f, settings);
+    result = layout(settings.text, f, opts);
   }
   const { pages, missing } = result;
-  const lines = result.noPaper ? [] : paperLines(settings.paper, settings);
+  const lines = result.noPaper ? [] : cp ? customPaperLines(cp, PAGE.w, PAGE.h) : paperLines(settings.paper, opts);
   current = { pages, lines, title: result.title, locked: !!lock };
   updateWatermark();
   editor.setDoc(pages, lines);
