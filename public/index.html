@@ -12,13 +12,13 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=2026-12-10d">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-10f">
   <script>
     // Versionsnummer bei jeder Änderung an JS- oder CSS-Dateien erhöhen (auch oben beim Stylesheet).
     // Safari hält Dateien sonst bis zu zehn Minuten im Cache und mischt alte und neue Skripte.
-    window.HS_VERSION = '2026-12-10d';
+    window.HS_VERSION = '2026-12-10f';
     (() => {
-      const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben', 'auth', 'lernen', 'home',
+      const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben', 'auth', 'lernen', 'home', 'feedback',
         'formats/goodnotes', 'formats/zip', 'formats/bplist', 'formats/md5', 'formats/readers', 'formats/notability'];
       const imports = {};
       for (const f of files) {
@@ -42,6 +42,7 @@
       <button class="navlink" data-go="exam">Probeklausuren</button>
       <button class="navlink" data-go="cards">Karteikarten</button>
     </nav>
+    <button type="button" class="fb-top" data-feedback title="Fehler melden oder Idee schicken">Feedback</button>
     <div id="auth" class="auth"></div>
   </header>
 
@@ -124,7 +125,8 @@
 
       <section class="faq">
         <h2 class="reveal">Häufige Fragen</h2>
-        <details class="reveal" open><summary>Ist Spickr fertig?</summary><p>Noch nicht. Spickr ist gerade in der Testphase und komplett kostenlos. Wir bauen ständig weiter, und manches kann sich noch ändern. Wenn dir etwas auffällt, sag uns Bescheid.</p></details>
+        <details class="reveal" open><summary>Ist Spickr fertig?</summary><p>Noch nicht. Spickr ist gerade in der Testphase und komplett kostenlos. Wir bauen ständig weiter, deshalb können noch viele Fehler auftreten und manches ändert sich noch. Wenn etwas nicht klappt oder du eine Idee hast, <a href="#" data-feedback>schick uns Feedback</a>.</p></details>
+        <details class="reveal"><summary>Ich habe einen Fehler gefunden. Was jetzt?</summary><p>Tippe oben auf „Feedback“, wähl „Fehler“ und beschreib, was du gemacht hast und was dann passiert ist. Die Nachricht landet direkt bei uns. <button type="button" class="linkish" data-feedback="fehler">Fehler melden</button></p></details>
         <details class="reveal"><summary>Kostet Spickr etwas?</summary><p>Nein, in der Testphase ist Spickr kostenlos. Probeklausuren und Karteikarten kannst du so oft nutzen, wie du willst. Für Exporte in deiner Handschrift hast du mit Anmeldung jeden Tag <span data-free-per-day>5</span> kostenlose Versuche.</p></details>
         <details class="reveal"><summary>Welche KI brauche ich?</summary><p>Jede, die Bilder versteht und längere Antworten schreibt: ChatGPT, Claude oder Gemini. Die kostenlosen Versionen reichen meistens.</p></details>
         <details class="reveal"><summary>Wo liegen meine Karteikarten und Klausuren?</summary><p>Im Speicher deines Browsers auf diesem Gerät. Über „Herunterladen“ sicherst du sie als Datei und lädst sie auf einem anderen Gerät wieder hoch.</p></details>
@@ -721,6 +723,7 @@
   <footer class="site-footer small">
     <a href="/impressum">Impressum</a>
     <a href="/datenschutz">Datenschutz</a>
+    <a href="#" data-feedback>Feedback</a>
   </footer>
 
   <dialog id="glyph-dialog">

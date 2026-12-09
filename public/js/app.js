@@ -20,6 +20,7 @@ import { PACKS, packChars } from './charsets.js';
 import { useAttempt, previewLock } from './auth.js';
 import { openExams, openCards } from './lernen.js';
 import { openHome } from './home.js';
+import './feedback.js';
 
 const $ = (id) => document.getElementById(id);
 
