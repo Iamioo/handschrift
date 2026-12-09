@@ -18,6 +18,8 @@ const DEFAULT_CHARS = LETTERS.concat(EXTRA).join('');
 import { Editor } from './editor.js';
 import { PACKS, packChars } from './charsets.js';
 import { useAttempt, previewLock } from './auth.js';
+import { openExams, openCards } from './lernen.js';
+import { openHome } from './home.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -31,7 +33,9 @@ const settings = loadSettings({
   tplCopies: 1,
   auto: false,
   text: DEFAULT_TEXT,
-  view: 'capture',
+  view: 'home',
+  hsView: 'fonts',
+  boardMode: null,
   source: 'text',
   kiJson: '',
   orientation: 'hoch',
@@ -63,19 +67,39 @@ const persist = () => { saveFonts(fonts); saveSettings(settings); };
 
 /* ---------- Ansichten ---------- */
 
+const HS_VIEWS = ['fonts', 'capture', 'board', 'sheet', 'text'];
+const AREA = { home: 'home', exam: 'exam', cards: 'cards' };
+
 function show(view) {
+  // „Aufgaben“ war früher ein eigener Reiter und steckt jetzt in „Tafel & Aufgaben“.
+  if (view === 'homework') { settings.boardMode = 'aufgabe'; view = 'board'; }
   settings.view = view;
+  if (HS_VIEWS.includes(view)) settings.hsView = view;
   saveSettings(settings);
+  const area = AREA[view] || 'hs';
+  document.body.dataset.area = area;
   document.querySelectorAll('.view').forEach((s) => s.classList.toggle('active', s.id === 'view-' + view));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === view));
+  document.querySelectorAll('.navlink').forEach((t) => t.classList.toggle('active', t.dataset.go === area));
   if (view === 'fonts') renderFontList();
   if (view === 'capture') startCapture();
   if (view === 'text') openText();
   if (view === 'board') openBoard();
   if (view === 'sheet') openSheet();
-  if (view === 'homework' && !$('hw-json').value) $('hw-json').value = settings.aufgabenJson || '';
+  if (view === 'home') openHome();
+  if (view === 'exam') openExams();
+  if (view === 'cards') openCards();
+  const hash = area === 'hs' ? 'handschrift' : view === 'home' ? '' : view === 'exam' ? 'probeklausuren' : 'karteikarten';
+  if (location.hash.slice(1) !== hash) history.replaceState(null, '', hash ? '#' + hash : location.pathname + location.search);
 }
-document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => show(t.dataset.view)));
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { show(t.dataset.view); scrollTo({ top: 0 }); }));
+document.querySelectorAll('[data-view-go]').forEach((t) => t.addEventListener('click', () => show(t.dataset.viewGo)));
+// Hauptnavigation und Karten auf der Startseite.
+document.querySelectorAll('[data-go]').forEach((t) => t.addEventListener('click', () => {
+  const go = t.dataset.go;
+  show(go === 'hs' ? (HS_VIEWS.includes(settings.hsView) ? settings.hsView : 'fonts') : go);
+  scrollTo({ top: 0, behavior: 'instant' });
+}));
 
 function download(blob, name) {
   const a = document.createElement('a');
@@ -458,8 +482,25 @@ const PAPER_NAMES = { liniert: 'lined', kariert: 'grid', blanko: 'blank', lined:
 
 $('ki-prompt').textContent = KI_PROMPT;
 
+// Tafelbild und Aufgaben teilen sich einen Reiter. Vorher fragt die Seite, was auf dem Foto ist.
+const MODE_LABELS = { tafel: 'Tafelbild', aufgabe: 'Aufgabe lösen' };
+function setBoardMode(mode) {
+  settings.boardMode = MODE_LABELS[mode] ? mode : null;
+  saveSettings(settings);
+  const m = settings.boardMode;
+  $('board-choose').hidden = !!m;
+  $('mode-head').hidden = !m;
+  $('mode-tafel').hidden = m !== 'tafel';
+  $('mode-aufgabe').hidden = m !== 'aufgabe';
+  if (m) $('mode-label').textContent = MODE_LABELS[m];
+}
+document.querySelectorAll('.choice[data-mode]').forEach((b) => b.addEventListener('click', () => setBoardMode(b.dataset.mode)));
+$('mode-change').addEventListener('click', () => setBoardMode(null));
+
 function openBoard() {
   if (!$('ki-json').value) $('ki-json').value = settings.kiJson || '';
+  if (!$('hw-json').value) $('hw-json').value = settings.aufgabenJson || '';
+  setBoardMode(settings.boardMode);
 }
 
 $('ki-json').addEventListener('input', () => { $('ki-status').textContent = ''; });
@@ -732,13 +773,14 @@ $('t-source').addEventListener('change', () => {
   settings.source = $('t-source').value;
   if (settings.source === 'ki' && !settings.kiJson) {
     settings.source = 'text';
-    alert('Es gibt noch keine KI-Datei. Füge sie zuerst unter „Tafelbild“ ein.');
+    alert('Es gibt noch keine KI-Datei. Füge sie zuerst unter „Tafel & Aufgaben“ ein.');
+    settings.boardMode = 'tafel';
     show('board');
     return;
   }
   if (settings.source === 'aufgabe' && !settings.aufgabenJson) {
     settings.source = 'text';
-    alert('Es gibt noch keine Lösung. Füge die Antwort der KI zuerst unter „Aufgaben“ ein.');
+    alert('Es gibt noch keine Lösung. Füge die Antwort der KI zuerst unter „Tafel & Aufgaben“ ein.');
     show('homework');
     return;
   }
@@ -874,7 +916,7 @@ function generate(byUser) {
       const hw = settings.source === 'aufgabe';
       const doc = parseSceneText(hw ? settings.aufgabenJson : settings.kiJson);
       result = layoutScene(doc, f, settings);
-      $('t-ki-info').textContent = `„${doc.titel || (hw ? 'Aufgaben' : 'Tafelbild')}“: ${result.pages.length} ${result.pages.length === 1 ? 'Seite' : 'Seiten'}. Ändern kannst du die Datei unter „${hw ? 'Aufgaben' : 'Tafelbild'}“.`;
+      $('t-ki-info').textContent = `„${doc.titel || (hw ? 'Aufgaben' : 'Tafelbild')}“: ${result.pages.length} ${result.pages.length === 1 ? 'Seite' : 'Seiten'}. Ändern kannst du die Datei unter „Tafel & Aufgaben“.`;
       result.title = doc.titel;
     } catch (err) {
       console.error(err);
@@ -972,4 +1014,5 @@ $('ex-pdf').addEventListener('click', () => exportAs('flat'));
 
 /* ---------- Start ---------- */
 
-show(['fonts', 'capture', 'board', 'sheet', 'homework', 'text'].includes(settings.view) ? settings.view : 'capture');
+const fromHash = { handschrift: settings.hsView || 'fonts', probeklausuren: 'exam', karteikarten: 'cards' }[location.hash.slice(1)];
+show(fromHash || (HS_VIEWS.concat(['home', 'exam', 'cards', 'homework']).includes(settings.view) ? settings.view : 'home'));
