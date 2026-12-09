@@ -201,6 +201,7 @@ function build() {
         <b>Antwort einfügen</b>
         <textarea id="pp-answer" rows="4" placeholder="Die ganze Antwort der KI hier einfügen"></textarea>
         <div class="row tight">
+          <button type="button" class="paste-btn" id="pp-paste">Einfügen</button>
           <button type="button" class="primary" id="pp-apply">Übernehmen</button>
           <button type="button" id="pp-delete">Blatt löschen</button>
         </div>
@@ -239,6 +240,15 @@ function build() {
     }
     try { await navigator.clipboard.writeText(PAPER_PROMPT); } catch { /* egal */ }
     status('Dieser Browser kann keine Dateien an Apps schicken. Der Prompt ist kopiert, häng die Seite im KI-Chat selbst an.');
+  });
+
+  el('pp-paste').addEventListener('click', async () => {
+    try {
+      el('pp-answer').value = await navigator.clipboard.readText();
+      status('Eingefügt. Tippe auf „Übernehmen“.');
+    } catch {
+      status('Kein Zugriff auf die Zwischenablage. Füge den Text mit langem Tippen ins Feld ein.', true);
+    }
   });
 
   el('pp-apply').addEventListener('click', () => {

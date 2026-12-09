@@ -146,6 +146,7 @@ function build() {
         <b>Antwort einfügen</b>
         <textarea id="fs-answer" rows="4" placeholder="Die ganze Antwort der KI hier einfügen"></textarea>
         <div class="row tight">
+          <button type="button" class="paste-btn" id="fs-paste">Einfügen</button>
           <button type="button" class="primary" id="fs-apply">Übernehmen</button>
           <button type="button" id="fs-reset">Stil löschen</button>
         </div>
@@ -184,6 +185,15 @@ function build() {
     }
     try { await navigator.clipboard.writeText(STYLE_PROMPT); } catch { /* egal */ }
     status('Dieser Browser kann keine Fotos an Apps schicken. Der Prompt ist kopiert, häng das Foto im KI-Chat selbst an.');
+  });
+
+  el('fs-paste').addEventListener('click', async () => {
+    try {
+      el('fs-answer').value = await navigator.clipboard.readText();
+      status('Eingefügt. Tippe auf „Übernehmen“.');
+    } catch {
+      status('Kein Zugriff auf die Zwischenablage. Füge den Text mit langem Tippen ins Feld ein.', true);
+    }
   });
 
   el('fs-apply').addEventListener('click', () => {

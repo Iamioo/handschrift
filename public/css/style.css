@@ -729,3 +729,11 @@ a.button { text-decoration: none; color: var(--text); }
 .pp-preview { display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: start; margin-top: 10px; }
 .pp-preview canvas { width: 110px; height: auto; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); background: #fff; }
 .pp-preview .fs-values { grid-template-columns: 1fr; margin: 0; }
+
+/* Einfügen-Knopf unter jedem Antwort-Feld: Zwischenablage ohne langes Drücken */
+.paste-btn { display: inline-flex; align-items: center; gap: 7px; background: var(--blue, #5aa9ff); color: #061a33; box-shadow: 0 3px 0 var(--blue-d, #3a86d9); font-weight: 800; }
+.paste-btn::before {
+  content: ''; width: 16px; height: 16px; flex: none; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='4' width='12' height='17' rx='2'/%3E%3Cpath d='M9 4V3h6v1M9 10h6M9 14h6M9 18h3'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='4' width='12' height='17' rx='2'/%3E%3Cpath d='M9 4V3h6v1M9 10h6M9 14h6M9 18h3'/%3E%3C/svg%3E") center / contain no-repeat;
+}

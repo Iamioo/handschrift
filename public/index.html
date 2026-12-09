@@ -12,11 +12,11 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=2026-12-10l">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-10m">
   <script>
     // Versionsnummer bei jeder Änderung an JS- oder CSS-Dateien erhöhen (auch oben beim Stylesheet).
     // Safari hält Dateien sonst bis zu zehn Minuten im Cache und mischt alte und neue Skripte.
-    window.HS_VERSION = '2026-12-10l';
+    window.HS_VERSION = '2026-12-10m';
     (() => {
       const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben', 'auth', 'lernen', 'home', 'feedback', 'fontstyle', 'paperstyle',
         'formats/goodnotes', 'formats/zip', 'formats/bplist', 'formats/md5', 'formats/readers', 'formats/notability'];
@@ -275,7 +275,7 @@
           <h2>Antwort der KI</h2>
           <textarea id="ki-json" rows="10" spellcheck="false" placeholder="Hier die Antwort der KI einfügen. Begleittext und ```json stören nicht."></textarea>
           <div class="row">
-            <button id="ki-paste">Aus Zwischenablage einfügen</button>
+            <button id="ki-paste" class="paste-btn">Einfügen</button>
             <label class="button">Datei laden
               <input id="ki-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
             </label>
@@ -307,7 +307,7 @@
           <h2>Antwort der KI</h2>
           <textarea id="hw-json" class="ki-json" rows="10" spellcheck="false" placeholder="Hier die Antwort der KI einfügen. Begleittext und ```json stören nicht."></textarea>
           <div class="row">
-            <button id="hw-paste">Aus Zwischenablage einfügen</button>
+            <button id="hw-paste" class="paste-btn">Einfügen</button>
             <label class="button">Datei laden
               <input id="hw-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
             </label>
@@ -357,7 +357,7 @@
         <h2>3. Antwort der KI</h2>
         <textarea id="ws-json" class="ki-json" rows="10" spellcheck="false" placeholder="Hier die Antwort der KI einfügen. Begleittext und ```json stören nicht."></textarea>
         <div class="row">
-          <button id="ws-paste">Aus Zwischenablage einfügen</button>
+          <button id="ws-paste" class="paste-btn">Einfügen</button>
           <label class="button">Datei laden
             <input id="ws-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
           </label>
@@ -554,7 +554,7 @@
             <h2><span class="step-n">2</span>Antwort der KI</h2>
             <textarea id="ex-json" class="ki-json" rows="9" spellcheck="false" placeholder="Hier die Antwort der KI einfügen. Begleittext und ```json stören nicht."></textarea>
             <div class="row">
-              <button id="ex-paste">Einfügen</button>
+              <button id="ex-paste" class="paste-btn">Einfügen</button>
               <label class="button">Datei laden
                 <input id="ex-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
               </label>
@@ -653,7 +653,7 @@
             <h2><span class="step-n">2</span>Antwort der KI</h2>
             <textarea id="cd-json" class="ki-json" rows="9" spellcheck="false" placeholder="Hier die Antwort der KI einfügen. Begleittext und ```json stören nicht."></textarea>
             <div class="row">
-              <button id="cd-paste">Einfügen</button>
+              <button id="cd-paste" class="paste-btn">Einfügen</button>
               <label class="button">Datei laden
                 <input id="cd-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
               </label>
