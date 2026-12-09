@@ -2,7 +2,7 @@
 // Python-Server) oder ist keine Client-ID eingetragen, bleibt der Bereich einfach leer.
 
 // OAuth-Client-ID aus der Google Cloud Console hier eintragen. Sie ist nicht geheim.
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '361344395322-op1irc0kat6jo28cjsok1ijlgne6ngk6.apps.googleusercontent.com';
 
 const box = document.getElementById('auth');
 
