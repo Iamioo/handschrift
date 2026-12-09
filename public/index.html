@@ -12,11 +12,11 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=2026-12-09h">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-10d">
   <script>
     // Versionsnummer bei jeder Änderung an JS- oder CSS-Dateien erhöhen (auch oben beim Stylesheet).
     // Safari hält Dateien sonst bis zu zehn Minuten im Cache und mischt alte und neue Skripte.
-    window.HS_VERSION = '2026-12-09h';
+    window.HS_VERSION = '2026-12-10d';
     (() => {
       const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben', 'auth', 'lernen', 'home',
         'formats/goodnotes', 'formats/zip', 'formats/bplist', 'formats/md5', 'formats/readers', 'formats/notability'];
@@ -58,7 +58,7 @@
     <section id="view-home" class="view home">
       <div class="hero">
         <div class="hero-copy">
-          <p class="eyebrow reveal">Für Schule, Hausaufgaben und Klausuren</p>
+          <p class="eyebrow reveal"><span class="beta">Testphase · kostenlos</span> Für Schule, Hausaufgaben und Klausuren</p>
           <h1 class="reveal">Schule in deiner Handschrift</h1>
           <p class="hero-lead reveal">Spickr schreibt Tafelbilder, Hausaufgaben und Arbeitsblätter in deiner eigenen Schrift. Dazu Probeklausuren und Karteikarten aus jedem KI-Chat.</p>
           <div class="hero-cta reveal">
@@ -124,7 +124,8 @@
 
       <section class="faq">
         <h2 class="reveal">Häufige Fragen</h2>
-        <details class="reveal"><summary>Kostet Spickr etwas?</summary><p>Nein. Probeklausuren und Karteikarten sind frei. Für Exporte in deiner Handschrift hast du mit Anmeldung jeden Tag 3 kostenlose Versuche.</p></details>
+        <details class="reveal" open><summary>Ist Spickr fertig?</summary><p>Noch nicht. Spickr ist gerade in der Testphase und komplett kostenlos. Wir bauen ständig weiter, und manches kann sich noch ändern. Wenn dir etwas auffällt, sag uns Bescheid.</p></details>
+        <details class="reveal"><summary>Kostet Spickr etwas?</summary><p>Nein, in der Testphase ist Spickr kostenlos. Probeklausuren und Karteikarten kannst du so oft nutzen, wie du willst. Für Exporte in deiner Handschrift hast du mit Anmeldung jeden Tag <span data-free-per-day>5</span> kostenlose Versuche.</p></details>
         <details class="reveal"><summary>Welche KI brauche ich?</summary><p>Jede, die Bilder versteht und längere Antworten schreibt: ChatGPT, Claude oder Gemini. Die kostenlosen Versionen reichen meistens.</p></details>
         <details class="reveal"><summary>Wo liegen meine Karteikarten und Klausuren?</summary><p>Im Speicher deines Browsers auf diesem Gerät. Über „Herunterladen“ sicherst du sie als Datei und lädst sie auf einem anderen Gerät wieder hoch.</p></details>
         <details class="reveal"><summary>Wie kommt meine Handschrift in die App?</summary><p>Du schreibst das Alphabet einmal mit dem Apple Pencil oder druckst eine Vorlage aus GoodNotes oder Notability nach. Danach setzt Spickr jeden Text in deiner Schrift.</p></details>
@@ -369,36 +370,48 @@
     <section id="view-text" class="view">
       <div class="text-layout">
         <aside class="panel controls">
-          <h3 class="ctrl-title">Was soll geschrieben werden?</h3>
-          <label>Inhalt
-            <select id="t-source">
-              <option value="text">Eingetippter Text</option>
-              <option value="ki">Tafelbild (KI-Datei)</option>
-              <option value="blatt">Arbeitsblatt (KI-Datei)</option>
-              <option value="aufgabe">Aufgaben (KI-Datei)</option>
-            </select>
-          </label>
-          <label id="t-text-wrap">Text
-            <textarea id="t-text" rows="6"></textarea>
-          </label>
-          <p id="t-ki-info" class="muted small" hidden></p>
-          <label>Schrift
-            <select id="t-font"></select>
-          </label>
-          <div class="row">
-            <label class="inline" id="t-paper-wrap">Papier
-              <select id="t-paper">
-                <option value="blank">Blanko</option>
-                <option value="lined">Liniert</option>
-                <option value="grid">Kariert</option>
+          <div class="ctl-grid">
+            <label>Inhalt
+              <select id="t-source">
+                <option value="text">Eingetippter Text</option>
+                <option value="ki">Tafelbild (KI)</option>
+                <option value="blatt">Arbeitsblatt (KI)</option>
+                <option value="aufgabe">Aufgaben (KI)</option>
               </select>
             </label>
-            <label class="inline">Farbe <input type="color" id="t-color"></label>
+            <label>Schrift
+              <select id="t-font"></select>
+            </label>
           </div>
-          <label>Schriftgröße <span id="v-size"></span>
-            <input type="range" id="t-size" min="10" max="72" step="1">
+          <label id="t-text-wrap">Text
+            <textarea id="t-text" rows="2"></textarea>
           </label>
-          <div class="row">
+          <p id="t-ki-info" class="muted small ki-info" hidden></p>
+          <div id="t-paper-wrap">
+            <div class="seg-row"><span class="ctl-label">Blatt</span>
+            <div class="seg" id="t-preset" role="group" aria-label="Blatt">
+              <button type="button" data-preset="notability">Notability</button>
+              <button type="button" data-preset="goodnotes">GoodNotes</button>
+            </div></div>
+            <div class="seg-row"><span class="ctl-label">Papier</span>
+            <div class="seg" id="t-paper-seg" role="group" aria-label="Papier">
+              <button type="button" data-paper="blank">Blanko</button>
+              <button type="button" data-paper="lined">Liniert</button>
+              <button type="button" data-paper="grid">Kariert</button>
+            </div></div>
+            <select id="t-paper" hidden>
+              <option value="blank">Blanko</option>
+              <option value="lined">Liniert</option>
+              <option value="grid">Kariert</option>
+            </select>
+          </div>
+          <div class="ctl-row">
+            <label class="grow">Schriftgröße <span id="v-size"></span>
+              <input type="range" id="t-size" min="10" max="72" step="1">
+            </label>
+            <label class="color-pick" title="Stiftfarbe">Farbe <input type="color" id="t-color"></label>
+          </div>
+          <div class="ctl-grid">
             <button id="t-shuffle">Neu würfeln</button>
             <button id="t-generate" class="primary">Erzeugen</button>
           </div>
@@ -450,16 +463,12 @@
           </details>
 
           <div class="export-box">
-            <h3>Exportieren</h3>
             <div class="export-grid">
-              <button id="ex-goodnotes" class="primary">GoodNotes</button>
-              <button id="ex-notability" class="primary">Notability</button>
+              <button id="ex-goodnotes" class="primary" title="Echte Stiftstriche, in GoodNotes radier- und verschiebbar">GoodNotes</button>
+              <button id="ex-notability" class="primary" title="Echte Stiftstriche, in Notability radier- und verschiebbar">Notability</button>
+              <button id="ex-pdf-ink" title="Jedes Wort als PDF-Anmerkung">PDF mit Strichen</button>
+              <button id="ex-pdf" title="Schrift fest eingebrannt">PDF (flach)</button>
             </div>
-            <div class="export-grid">
-              <button id="ex-pdf-ink">PDF mit Strichen</button>
-              <button id="ex-pdf">PDF (flach)</button>
-            </div>
-            <p class="muted small">GoodNotes und Notability bekommen echte Stiftstriche, die du dort radieren und verschieben kannst. „PDF (flach)“ brennt die Schrift fest ein.</p>
           </div>
         </aside>
         <div class="pages-wrap">
@@ -514,14 +523,21 @@
                 </select>
               </label>
               <label class="span2">Was kommt dran?
-                <textarea id="ex-thema" rows="3" placeholder="z. B. Lineare Funktionen, Steigung, Schnittpunkte mit den Achsen"></textarea>
+                <textarea id="ex-thema" rows="2" placeholder="z. B. Lineare Funktionen, Steigung, Schnittpunkte mit den Achsen"></textarea>
               </label>
             </div>
+            <div class="material-head">
+              <b>Material für die KI</b>
+              <span class="muted small">Freiwillig. Je mehr du mitschickst, desto mehr klingt die Klausur nach deiner Lehrkraft.</span>
+            </div>
+            <div id="ex-material" class="material"></div>
             <div class="row">
+              <button id="ex-send" class="primary" hidden>An KI-App senden</button>
               <button id="ex-copy" class="primary">Prompt kopieren</button>
+              <button id="ex-save" hidden>Anhänge speichern</button>
               <button id="ex-share">Prompt als Datei</button>
             </div>
-            <p class="muted small">Tipp: Schick der KI zusätzlich Fotos deiner Hefteinträge oder der Buchseiten. Dann passt die Klausur genau zu eurem Unterricht.</p>
+            <p id="ex-send-hint" class="muted small"></p>
             <details class="prompt-box">
               <summary>Prompt ansehen</summary>
               <pre id="ex-prompt"></pre>
@@ -593,7 +609,7 @@
               <label>Fach
                 <input id="cd-fach" type="text" list="faecher" placeholder="z. B. Biologie">
               </label>
-              <label>Anzahl Karten
+              <label id="cd-anzahl-wrap">Anzahl Karten
                 <select id="cd-anzahl">
                   <option value="10">10</option>
                   <option value="20" selected>20</option>
@@ -602,14 +618,25 @@
                 </select>
               </label>
               <label class="span2">Thema
-                <textarea id="cd-thema" rows="3" placeholder="z. B. Zellorganellen und ihre Aufgaben"></textarea>
+                <textarea id="cd-thema" rows="2" placeholder="z. B. Zellorganellen oder Unit 3, S. 210 bis 212"></textarea>
               </label>
             </div>
+            <div class="seg" id="cd-mode" role="group" aria-label="Art der Karten">
+              <button type="button" data-mode="stoff">Lernstoff</button>
+              <button type="button" data-mode="vokabeln">Vokabeln</button>
+            </div>
+            <div id="cd-dir-wrap" class="seg" role="group" aria-label="Abfragerichtung">
+              <button type="button" data-dir="fremd">Fremdsprache → Deutsch</button>
+              <button type="button" data-dir="deutsch">Deutsch → Fremdsprache</button>
+            </div>
+            <div id="cd-material" class="material"></div>
             <div class="row">
+              <button id="cd-send" class="primary" hidden>An KI-App senden</button>
               <button id="cd-copy" class="primary">Prompt kopieren</button>
+              <button id="cd-save" hidden>Anhänge speichern</button>
               <button id="cd-share">Prompt als Datei</button>
             </div>
-            <p class="muted small">Tipp: Schick der KI ein Foto deines Hefteintrags. Dann fragen die Karten genau das ab, was ihr gemacht habt.</p>
+            <p id="cd-send-hint" class="muted small"></p>
             <details class="prompt-box">
               <summary>Prompt ansehen</summary>
               <pre id="cd-prompt"></pre>

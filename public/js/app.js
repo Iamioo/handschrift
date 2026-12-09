@@ -768,6 +768,7 @@ function syncTextControls() {
   for (const id of ['t-format-wrap', 't-orient-wrap', 't-paper-wrap']) $(id).hidden = blatt;
   $('t-orient').value = settings.orientation;
   $('t-paper').value = settings.paper;
+  if (typeof syncSegments === 'function') syncSegments();
 }
 $('t-source').addEventListener('change', () => {
   settings.source = $('t-source').value;
@@ -804,6 +805,34 @@ $('t-paper').value = settings.paper;
 $('t-paper').addEventListener('change', () => { settings.paper = $('t-paper').value; changed(); });
 $('t-linecolor').value = settings.lineColor;
 $('t-linecolor').addEventListener('change', () => { settings.lineColor = $('t-linecolor').value; changed(); });
+
+// Blatt-Vorlagen: so sieht das Standardpapier in der jeweiligen App aus.
+const PRESETS = {
+  notability: { pageFormat: 'letter', lineColor: 'blue' },
+  goodnotes: { pageFormat: 'goodnotes', lineColor: 'gray' },
+};
+function syncSegments() {
+  document.querySelectorAll('#t-preset [data-preset]').forEach((b) => {
+    const p = PRESETS[b.dataset.preset];
+    b.classList.toggle('on', p.pageFormat === settings.pageFormat && p.lineColor === settings.lineColor);
+  });
+  document.querySelectorAll('#t-paper-seg [data-paper]').forEach((b) => b.classList.toggle('on', b.dataset.paper === settings.paper));
+}
+document.querySelectorAll('#t-preset [data-preset]').forEach((b) => b.addEventListener('click', () => {
+  Object.assign(settings, PRESETS[b.dataset.preset]);
+  $('t-format').value = settings.pageFormat;
+  $('t-linecolor').value = settings.lineColor;
+  syncSegments();
+  changed();
+}));
+document.querySelectorAll('#t-paper-seg [data-paper]').forEach((b) => b.addEventListener('click', () => {
+  settings.paper = b.dataset.paper;
+  $('t-paper').value = settings.paper;
+  syncSegments();
+  changed();
+}));
+['t-format', 't-linecolor'].forEach((id) => $(id).addEventListener('change', syncSegments));
+syncSegments();
 $('t-font').addEventListener('change', () => { settings.activeId = $('t-font').value; changed(); });
 $('t-shuffle').addEventListener('click', () => { settings.seed = Math.floor(Math.random() * 1e9); generate(true); });
 $('t-generate').addEventListener('click', () => generate(true));

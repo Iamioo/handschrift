@@ -3,7 +3,7 @@
 import { providers } from './providers/index.js';
 import { handleAdmin } from './admin.js';
 import {
-  COOKIE, SESSION_DAYS, FREE_PER_DAY, json, checkPost, readJson, readCookie, hash, now, today,
+  COOKIE, SESSION_DAYS, freePerDay, promoInfo, json, checkPost, readJson, readCookie, hash, now, today,
   currentUser, loadUser, isBanned, isUnlimited, publicUser, DELETE_DELAY, purgeDueAccounts,
 } from './lib.js';
 
@@ -94,7 +94,7 @@ async function loginWith(providerId, request, env) {
 // GET /api/me
 async function me(request, env) {
   const user = await currentUser(request, env);
-  if (!user) return json({ loggedIn: false });
+  if (!user) return json({ loggedIn: false, freePerDay: freePerDay(), promo: promoInfo() });
   return json(publicUser(user, await unseenWarnings(env, user.id)));
 }
 
@@ -122,7 +122,7 @@ async function useAttempt(request, env) {
     const free = await env.DB.prepare(
       `UPDATE users SET free_used = CASE WHEN free_day = ?2 THEN free_used + 1 ELSE 1 END, free_day = ?2
        WHERE id = ?1 AND (free_day IS NOT ?2 OR free_used < ?3)`
-    ).bind(user.id, day, FREE_PER_DAY).run();
+    ).bind(user.id, day, freePerDay()).run();
     if (!free.meta.changes) {
       const bonus = await env.DB.prepare('UPDATE users SET bonus = bonus - 1 WHERE id = ?1 AND bonus > 0')
         .bind(user.id).run();

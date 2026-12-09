@@ -107,6 +107,160 @@ function wireInput(prefix, status) {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const fmtDate = (iso) => { try { return new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }); } catch { return ''; } };
 
+/* ---------- Material: Fotos, Scans und Text für die KI ---------- */
+
+// Fotos verkleinern (lange Seite höchstens 2000 px), damit sie schnell an die KI-App gehen. PDFs bleiben unverändert.
+async function shrinkImage(file) {
+  if (!file.type.startsWith('image/')) return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    if (k === 1 && file.size < 1.5e6 && /jpe?g/.test(file.type)) return file;
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k);
+    c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+    return blob ? new File([blob], 'bild.jpg', { type: 'image/jpeg' }) : file;
+  } catch {
+    return file; // Format, das der Browser nicht lesen kann: so schicken, wie es ist
+  }
+}
+
+// groups: [{ key, label, short, hint, images: true, text: 'Platzhalter' }]
+class Material {
+  constructor(box, tool, groups, onChange) {
+    this.box = box; this.tool = tool; this.groups = groups; this.onChange = onChange;
+    this.files = {};
+    for (const g of groups) this.files[g.key] = [];
+    this.render();
+  }
+
+  textKey(g) { return `mat_${this.tool}_${g.key}`; }
+  text(key) { const g = this.groups.find((x) => x.key === key); return g ? String(prefs[this.textKey(g)] || '').trim() : ''; }
+  count() { return Object.values(this.files).reduce((n, l) => n + l.length, 0); }
+  visibleGroups() { return this.groups.filter((g) => !g.when || g.when()); }
+
+  render() {
+    this.box.innerHTML = '';
+    for (const g of this.visibleGroups()) {
+      const el = document.createElement('div');
+      el.className = 'mat-group';
+      el.innerHTML = `<div class="mat-title"><b></b><span class="muted small"></span></div>`;
+      el.querySelector('b').textContent = g.label;
+      el.querySelector('.muted').textContent = g.hint || '';
+      if (g.images !== false) {
+        const thumbs = document.createElement('div');
+        thumbs.className = 'mat-thumbs';
+        this.files[g.key].forEach((f, i) => {
+          const t = document.createElement('figure');
+          t.className = 'mat-thumb';
+          if (f.type.startsWith('image/')) {
+            const im = document.createElement('img');
+            im.src = f.url ||= URL.createObjectURL(f);
+            im.alt = '';
+            t.append(im);
+          } else t.innerHTML = '<span class="mat-pdf">PDF</span>';
+          const x = document.createElement('button');
+          x.type = 'button'; x.className = 'mat-x'; x.title = 'Entfernen'; x.textContent = '×';
+          x.addEventListener('click', () => {
+            if (f.url) URL.revokeObjectURL(f.url);
+            this.files[g.key].splice(i, 1);
+            this.render(); this.onChange();
+          });
+          t.append(x);
+          thumbs.append(t);
+        });
+        el.append(thumbs);
+        const row = document.createElement('div');
+        row.className = 'row tight';
+        row.innerHTML = `<label class="button small-btn">Foto aufnehmen<input type="file" accept="image/*" capture="environment" hidden></label>
+          <label class="button small-btn">Bilder oder Scan (PDF)<input type="file" accept="image/*,application/pdf,.pdf" multiple hidden></label>`;
+        row.querySelectorAll('input').forEach((inp) => inp.addEventListener('change', async () => {
+          const list = [...inp.files];
+          inp.value = '';
+          for (const f of list) this.files[g.key].push(await shrinkImage(f));
+          this.render(); this.onChange();
+        }));
+        el.append(row);
+      }
+      if (g.text) {
+        const ta = document.createElement('textarea');
+        ta.rows = 2;
+        ta.placeholder = g.text;
+        ta.value = prefs[this.textKey(g)] || '';
+        ta.addEventListener('input', () => { prefs[this.textKey(g)] = ta.value; savePrefs(); this.onChange(); });
+        el.append(ta);
+      }
+      this.box.append(el);
+    }
+  }
+
+  // Anhänge in fester Reihenfolge, mit Nummer im Dateinamen, damit die KI sie zuordnen kann.
+  attachments() {
+    const out = [];
+    for (const g of this.visibleGroups()) {
+      for (const f of this.files[g.key]) {
+        const n = out.length + 1;
+        const ext = f.type === 'application/pdf' ? 'pdf' : f.type === 'image/png' ? 'png' : 'jpg';
+        out.push(new File([f], `${String(n).padStart(2, '0')}-${g.short}.${ext}`, { type: f.type || 'application/octet-stream' }));
+      }
+    }
+    return out;
+  }
+
+  // Zeilen für den Prompt: welcher Anhang was ist.
+  describe() {
+    const lines = [];
+    let n = 0;
+    for (const g of this.visibleGroups()) {
+      const k = this.files[g.key].length;
+      if (!k) continue;
+      const a = n + 1, b = n + k;
+      n = b;
+      lines.push(`- ${a === b ? `Anhang ${a}` : `Anhang ${a} bis ${b}`}: ${g.label}`);
+    }
+    return lines;
+  }
+}
+
+// Knöpfe „An KI-App senden“ und „Anhänge speichern“.
+function wireSend(prefix, mat, promptFn, status) {
+  const update = () => {
+    const n = mat.count();
+    $(prefix + '-send').hidden = !n;
+    $(prefix + '-save').hidden = !n;
+    $(prefix + '-copy').classList.toggle('primary', !n);
+    $(prefix + '-send-hint').textContent = n
+      ? `${plural(n, 'Anhang', 'Anhänge')} dabei. „An KI-App senden“ öffnet das Teilen-Menü: Wähl dort ChatGPT, Claude oder Gemini. Kommt der Text dort nicht mit, tippe danach auf „Prompt kopieren“ und füg ihn ein. Am Computer: Prompt kopieren und die Anhänge in den Chat ziehen.`
+      : 'Ohne Anhänge: Prompt kopieren und in einen KI-Chat einfügen. Fotos kannst du dort auch selbst anhängen.';
+  };
+  update();
+  $(prefix + '-send').addEventListener('click', async () => {
+    const files = mat.attachments();
+    const text = promptFn();
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try {
+        await navigator.share({ text, files });
+        status.textContent = 'Geschickt. Kopier danach die Antwort der KI hierher.';
+        return;
+      } catch (e) {
+        if (e.name === 'AbortError') return;
+      }
+    }
+    try { await navigator.clipboard.writeText(text); } catch { /* egal */ }
+    status.textContent = 'Dieser Browser kann keine Dateien an Apps schicken. Der Prompt ist kopiert. Tippe auf „Anhänge speichern“ und häng die Dateien im KI-Chat selbst an.';
+  });
+  $(prefix + '-save').addEventListener('click', async () => {
+    const files = mat.attachments();
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try { await navigator.share({ files }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    files.forEach((f, i) => setTimeout(() => download(f, f.name), i * 300));
+  });
+  return update;
+}
+
 /* ---------- Prompts ---------- */
 
 const EXAM_SCHEMA = `{
@@ -152,6 +306,32 @@ const EXAM_SCHEMA = `{
   ]
 }`;
 
+function examMaterial(o) {
+  const m = o.mat;
+  if (!m) return '';
+  const files = m.describe();
+  const plan = m.text('plan'), hinweis = m.text('hinweis');
+  if (!files.length && !plan && !hinweis) return '';
+  let t = '\nMATERIAL\n';
+  if (files.length) t += `An diese Nachricht hänge ich ${m.count() === 1 ? 'eine Datei' : m.count() + ' Dateien'} an, nummeriert im Dateinamen:\n${files.join('\n')}\nLies jede Datei vollständig, auch Fotos, die schief oder unscharf sind.\n`;
+  if (plan) t += `Lehrplan, Themen und Buchseiten, die drankommen:\n${plan}\n`;
+  if (hinweis) t += `Das hat die Lehrkraft zur Klausur gesagt:\n${hinweis}\n`;
+  if (m.files.alt?.length) {
+    t += `
+STIL DER LEHRKRAFT
+Die alten Klassenarbeiten stammen von derselben Lehrkraft. Analysiere sie genau, bevor du schreibst, und übernimm ihren Stil:
+- Aufbau: Kopf mit Hinweisen und Hilfsmitteln, Reihenfolge der Aufgabentypen, Anzahl der Aufgaben und Teilaufgaben.
+- Formulierungen: dieselben Operatoren (nenne, beschreibe, erkläre, berechne, begründe, beurteile …), dieselbe Satzlänge, dieselbe Anrede.
+- Punkte: ähnliche Gesamtpunktzahl und Verteilung, gleiche Gewichtung von Wissen, Anwenden und Transfer.
+- Inhalte: typische Kontexte, Zahlenwerte und Fallen, die diese Lehrkraft gern nutzt. Materialien (Texte, Tabellen, Abbildungen) beschreibst du so, wie sie dort vorkommen.
+Die neue Klausur soll so aussehen, als hätte dieselbe Lehrkraft sie zum neuen Thema gestellt. Kopier keine Aufgabe wörtlich. Steht im Lehrplan etwas, das in den alten Arbeiten fehlt, nimm es trotzdem auf.
+`;
+  }
+  if (plan || m.files.plan?.length) t += 'Frag nur Inhalte ab, die im Lehrplan oder in der Themenliste stehen.\n';
+  if (m.files.heft?.length) t += 'Nutze die Begriffe, Schreibweisen und Beispiele aus den Hefteinträgen und Buchseiten.\n';
+  return t;
+}
+
 export function examPrompt(o) {
   const thema = (o.thema || '').trim();
   return `Du arbeitest für die App „Spickr“. Spickr zeigt Probeklausuren an, die Schülerinnen und Schüler am Handy oder iPad lösen. Danach vergleicht die App ihre Antworten mit deiner Musterlösung und berechnet eine Note. Deine Aufgabe: Du erstellst eine realistische Probeklausur und antwortest mit einer JSON-Datei.
@@ -161,8 +341,8 @@ Fach: ${o.fach || '(frag nach)'}
 Klasse: ${o.klasse}
 Dauer: ${o.dauer} Minuten
 Schwierigkeit: ${o.level}
-Thema: ${thema || '(frag nach)'}
-
+Thema: ${thema || (o.mat && o.mat.count() ? '(aus dem Material ablesen)' : '(frag nach)')}
+${examMaterial(o)}
 ABLAUF
 1. Hängen an dieser Nachricht Fotos von Hefteinträgen, Buchseiten, Arbeitsblättern oder alten Klausuren, richte dich genau nach ihnen: dieselben Inhalte, Schreibweisen und Aufgabentypen. Sonst nimm den üblichen Lehrplan dieser Klassenstufe in Deutschland.
 2. Fehlen Fach oder Thema, frag einmal kurz nach und warte.
@@ -201,15 +381,57 @@ const CARDS_SCHEMA = `{
   ]
 }`;
 
-export function cardsPrompt(o) {
+function vocabPrompt(o) {
   const thema = (o.thema || '').trim();
+  const files = o.mat ? o.mat.describe() : [];
+  const dir = o.dir === 'deutsch'
+    ? 'Vorne steht die deutsche Bedeutung, hinten das Wort in der Fremdsprache.'
+    : 'Vorne steht das Wort in der Fremdsprache, hinten die deutsche Bedeutung.';
+  return `Du arbeitest für die App „Spickr“. Spickr zeigt Karteikarten zum Lernen an: vorne eine Frage, hinten die Antwort. Deine Aufgabe: Du machst aus Vokabelseiten einen Stapel Karteikarten und antwortest mit einer JSON-Datei.
+
+DIE VOKABELN
+${files.length ? `An diese Nachricht hänge ich ${o.mat.count() === 1 ? 'eine Datei' : o.mat.count() + ' Dateien'} an:\n${files.join('\n')}` : 'Ich schicke dir gleich Fotos oder Scans von Vokabelseiten aus dem Buch oder Heft.'}
+${thema ? `Welche Vokabeln: ${thema}` : 'Nimm alle Vokabeln auf den Seiten.'}
+
+ABLAUF
+1. Hängen an dieser Nachricht keine Bilder, antworte nur: „Schick mir die Vokabelseiten.“
+2. Lies jede Seite vollständig, auch schiefe oder unscharfe Fotos. Mach aus jeder Vokabel genau eine Karte, in der Reihenfolge der Seiten. Lass keine aus und erfinde keine dazu.
+3. Antworte mit einem Satz (Sprache, Anzahl der Vokabeln) und danach mit genau einem Codeblock \`\`\`json … \`\`\`. Kannst du Dateien erzeugen, erzeuge zusätzlich die Datei „karteikarten.json“ mit demselben Inhalt. Sind es mehr als 150 Vokabeln, frag zuerst, ob du sie in mehreren Teilen schicken sollst.
+
+SO SIEHT EINE VOKABELKARTE AUS
+- ${dir}
+- Substantive mit Artikel oder Geschlecht (z. B. „la maison“, „der Tisch“), Verben im Infinitiv. Steht im Buch eine unregelmäßige Form oder eine Besonderheit, schreib sie mit dazu (z. B. „go, went, gone“).
+- Mehrere Bedeutungen trennst du mit Komma. Steht auf der Seite ein Beispielsatz oder eine Wendung, schreib sie in eine neue Zeile (\\n) unter die Bedeutung.
+- Übernimm die Schreibweise aus dem Buch genau, mit allen Akzenten und Sonderzeichen.
+- "titel" ist die Lektion oder Seite (z. B. „Unit 3 · S. 210 bis 212“), "fach" die Sprache.
+
+FORMAT
+Genau so (Beispiel, Inhalt ersetzen):
+{
+  "typ": "karteikarten",
+  "version": 1,
+  "titel": "Unité 2 · S. 184",
+  "fach": "Französisch",
+  "karten": [
+    { "vorne": "la maison", "hinten": "das Haus\\nJ’habite dans une petite maison." },
+    { "vorne": "aller", "hinten": "gehen (unregelmäßig: je vais, tu vas, il va)" }
+  ]
+}
+
+Nur gültiges JSON: doppelte Anführungszeichen, keine Kommentare, kein Komma nach dem letzten Eintrag.`;
+}
+
+export function cardsPrompt(o) {
+  if (o.mode === 'vokabeln') return vocabPrompt(o);
+  const thema = (o.thema || '').trim();
+  const files = o.mat ? o.mat.describe() : [];
   return `Du arbeitest für die App „Spickr“. Spickr zeigt Karteikarten zum Lernen an: vorne eine Frage, hinten die Antwort. Deine Aufgabe: Du erstellst einen Stapel Karteikarten und antwortest mit einer JSON-Datei.
 
 DER STAPEL
 Fach: ${o.fach || '(aus dem Material ablesen oder nachfragen)'}
 Thema: ${thema || '(aus dem Material ablesen oder nachfragen)'}
 Anzahl: etwa ${o.anzahl} Karten
-
+${files.length ? `\nMATERIAL\nAn diese Nachricht hänge ich ${o.mat.count() === 1 ? 'eine Datei' : o.mat.count() + ' Dateien'} an:\n${files.join('\n')}\n` : ''}
 ABLAUF
 1. Hängen an dieser Nachricht Fotos von Hefteinträgen, Buchseiten oder Arbeitsblättern, mach die Karten genau daraus: dieselben Begriffe, Definitionen und Beispiele. Sonst nimm den üblichen Schulstoff zum Thema.
 2. Fehlt sowohl ein Thema als auch Material, frag einmal kurz nach und warte.
@@ -735,15 +957,24 @@ function wire() {
   for (let k = 5; k <= 13; k++) kl.add(new Option(`Klasse ${k}`, String(k)));
   kl.add(new Option('Uni / Ausbildung', 'Uni/Ausbildung'));
   const exFields = [['ex-fach', 'fach'], ['ex-klasse', 'klasse'], ['ex-dauer', 'dauer'], ['ex-level', 'level'], ['ex-thema', 'thema']];
-  const exOpts = () => ({ fach: prefs.fach, klasse: prefs.klasse, dauer: prefs.dauer, level: prefs.level, thema: prefs.thema });
-  const updExPrompt = () => { $('ex-prompt').textContent = examPrompt(exOpts()); };
+  let exMat = null;
+  const exOpts = () => ({ fach: prefs.fach, klasse: prefs.klasse, dauer: prefs.dauer, level: prefs.level, thema: prefs.thema, mat: exMat });
+  let updExSend = () => {};
+  const updExPrompt = () => { $('ex-prompt').textContent = examPrompt(exOpts()); updExSend(); };
+  exMat = new Material($('ex-material'), 'ex', [
+    { key: 'alt', short: 'alte-klassenarbeit', label: 'Alte Klassenarbeiten dieser Lehrkraft', hint: 'Fotos oder Scans, gern mehrere. Daran erkennt die KI Stil, Aufbau und Punkte.' },
+    { key: 'plan', short: 'lehrplan', label: 'Lehrplan oder Themenliste', hint: 'Foto, Scan oder als Text.', text: 'oder als Text: Themen, Buchseiten, was drankommt und was nicht' },
+    { key: 'heft', short: 'heft', label: 'Hefteinträge und Buchseiten', hint: 'Damit die Klausur eure Begriffe und Beispiele nutzt.' },
+    { key: 'hinweis', short: 'hinweis', label: 'Was hat die Lehrkraft gesagt?', images: false, text: 'z. B. „Schwerpunkt Textaufgaben, kein Taschenrechner, Aufgabe 1 wie im Test“' },
+  ], updExPrompt);
   for (const [id, key] of exFields) {
     $(id).value = prefs[key];
     $(id).addEventListener('input', () => { prefs[key] = $(id).value; savePrefs(); updExPrompt(); });
   }
   updExPrompt();
   const exStatus = $('ex-status');
-  $('ex-copy').addEventListener('click', () => copyPrompt(examPrompt(exOpts()), $('ex-prompt'), exStatus, 'Prompt kopiert. Füge ihn in einen neuen KI-Chat ein, häng bei Bedarf Fotos an und kopier die Antwort hierher.'));
+  updExSend = wireSend('ex', exMat, () => examPrompt(exOpts()), exStatus);
+  $('ex-copy').addEventListener('click', () => copyPrompt(examPrompt(exOpts()), $('ex-prompt'), exStatus, exMat.count() ? 'Prompt kopiert. Füge ihn in einen neuen KI-Chat ein und häng die Anhänge in derselben Reihenfolge an.' : 'Prompt kopiert. Füge ihn in einen neuen KI-Chat ein, häng bei Bedarf Fotos an und kopier die Antwort hierher.'));
   $('ex-share').addEventListener('click', () => deliver(new Blob([examPrompt(exOpts())], { type: 'text/plain' }), 'Spickr-Probeklausur-Prompt.txt'));
   wireInput('ex', exStatus);
   $('ex-json').value = prefs.examJson || '';
@@ -808,15 +1039,36 @@ function wire() {
 
   // Karteikarten: Formular
   const cdFields = [['cd-fach', 'cFach'], ['cd-thema', 'cThema'], ['cd-anzahl', 'anzahl']];
-  const cdOpts = () => ({ fach: prefs.cFach, thema: prefs.cThema, anzahl: prefs.anzahl });
-  const updCdPrompt = () => { $('cd-prompt').textContent = cardsPrompt(cdOpts()); };
+  let cdMat = null;
+  prefs.cMode ||= 'stoff';
+  prefs.cDir ||= 'fremd';
+  const cdOpts = () => ({ fach: prefs.cFach, thema: prefs.cThema, anzahl: prefs.anzahl, mode: prefs.cMode, dir: prefs.cDir, mat: cdMat });
+  let updCdSend = () => {};
+  const updCdPrompt = () => { $('cd-prompt').textContent = cardsPrompt(cdOpts()); updCdSend(); };
+  cdMat = new Material($('cd-material'), 'cd', [
+    { key: 'seiten', short: 'seite', label: 'Seiten aus Buch oder Heft', hint: 'Fotografier eine oder mehrere Seiten. Die KI macht daraus die Karten.' },
+  ], updCdPrompt);
+  const syncMode = () => {
+    const vok = prefs.cMode === 'vokabeln';
+    document.querySelectorAll('#cd-mode [data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === prefs.cMode));
+    document.querySelectorAll('#cd-dir-wrap [data-dir]').forEach((b) => b.classList.toggle('on', b.dataset.dir === prefs.cDir));
+    $('cd-dir-wrap').hidden = !vok;
+    $('cd-anzahl-wrap').hidden = vok;
+    cdMat.groups[0].label = vok ? 'Vokabelseiten' : 'Seiten aus Buch oder Heft';
+    cdMat.groups[0].hint = vok ? 'Fotografier oder scanne jede Seite. Jede Vokabel wird eine Karte.' : 'Fotografier eine oder mehrere Seiten. Die KI macht daraus die Karten.';
+    cdMat.render();
+    updCdPrompt();
+  };
+  document.querySelectorAll('#cd-mode [data-mode]').forEach((b) => b.addEventListener('click', () => { prefs.cMode = b.dataset.mode; savePrefs(); syncMode(); }));
+  document.querySelectorAll('#cd-dir-wrap [data-dir]').forEach((b) => b.addEventListener('click', () => { prefs.cDir = b.dataset.dir; savePrefs(); syncMode(); }));
   for (const [id, key] of cdFields) {
     $(id).value = prefs[key];
     $(id).addEventListener('input', () => { prefs[key] = $(id).value; savePrefs(); updCdPrompt(); });
   }
-  updCdPrompt();
   const cdStatus = $('cd-status');
-  $('cd-copy').addEventListener('click', () => copyPrompt(cardsPrompt(cdOpts()), $('cd-prompt'), cdStatus, 'Prompt kopiert. Füge ihn in einen neuen KI-Chat ein, häng bei Bedarf ein Foto vom Heft an und kopier die Antwort hierher.'));
+  updCdSend = wireSend('cd', cdMat, () => cardsPrompt(cdOpts()), cdStatus);
+  syncMode();
+  $('cd-copy').addEventListener('click', () => copyPrompt(cardsPrompt(cdOpts()), $('cd-prompt'), cdStatus, cdMat.count() ? 'Prompt kopiert. Füge ihn in einen neuen KI-Chat ein und häng die Fotos an.' : 'Prompt kopiert. Füge ihn in einen neuen KI-Chat ein, häng bei Bedarf Fotos an und kopier die Antwort hierher.'));
   $('cd-share').addEventListener('click', () => deliver(new Blob([cardsPrompt(cdOpts())], { type: 'text/plain' }), 'Spickr-Karteikarten-Prompt.txt'));
   wireInput('cd', cdStatus);
   $('cd-json').value = prefs.cardsJson || '';
