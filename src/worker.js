@@ -228,7 +228,8 @@ async function sendFeedback(request, env) {
 
   const [label, color] = FEEDBACK_KINDS[body.kind] || FEEDBACK_KINDS.idee;
   const user = await currentUser(request, env).catch(() => null);
-  const cut = (v, n) => String(v || '').slice(0, n);
+  // @everyone und @here fliegen raus, damit sie gar nicht erst im Kanal stehen.
+  const cut = (v, n) => String(v || '').replace(/@+\s*(everyone|here)/gi, '$1').slice(0, n);
   const fields = [
     { name: 'Bereich', value: cut(body.area, 60) || 'unbekannt', inline: true },
     { name: 'Konto', value: user ? cut(user.username || `#${user.id}`, 60) : 'nicht angemeldet', inline: true },
