@@ -24,6 +24,34 @@ export class Editor {
     this.build();
   }
 
+  // Wasserzeichen „Vorschau“ nur in der Ansicht. Exporte zeichnen ihre Seiten selbst und bleiben sauber.
+  setWatermark(on) {
+    if (this.watermark === !!on) return;
+    this.watermark = !!on;
+    this.views.forEach((v) => this.draw(v.i));
+  }
+
+  drawWatermark(ctx, scale) {
+    const w = PAGE.w * scale, h = PAGE.h * scale;
+    const size = Math.max(8, Math.round(w * 0.055));
+    ctx.save();
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = '#5b4fd6';
+    ctx.font = `900 ${size}px Archivo, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(-Math.atan2(h, w));
+    // Mehrere versetzte Reihen, damit kein Ausschnitt der Seite frei bleibt.
+    const diag = Math.hypot(w, h);
+    const stepY = size * 1.9, stepX = ctx.measureText('VORSCHAU').width + size * 0.9;
+    let row = 0;
+    for (let y = -diag / 2; y <= diag / 2; y += stepY, row++) {
+      for (let x = -diag / 2 - (row % 2) * stepX / 2; x <= diag / 2 + stepX; x += stepX) ctx.fillText('VORSCHAU', x, y);
+    }
+    ctx.restore();
+  }
+
   setTool(t) {
     this.tool = t;
     this.sel = null;
@@ -67,6 +95,7 @@ export class Editor {
     const v = this.views[i];
     if (!v || !v.scale) return;
     drawPage(v.ctx, this.pages[i], this.lines, v.scale);
+    if (this.watermark) this.drawWatermark(v.ctx, v.scale);
     if (this.sel && this.sel.page === i) {
       const [x1, y1, x2, y2] = this.sel.box;
       const s = v.scale;

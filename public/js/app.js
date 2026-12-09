@@ -17,7 +17,7 @@ import { KI_EXAMPLE } from './kiexample.js';
 const DEFAULT_CHARS = LETTERS.concat(EXTRA).join('');
 import { Editor } from './editor.js';
 import { PACKS, packChars } from './charsets.js';
-import { useAttempt, previewLock } from './auth.js';
+import { useAttempt, previewLock, hasUnlimited } from './auth.js';
 import { openExams, openCards } from './lernen.js';
 import { openHome } from './home.js';
 import './feedback.js';
@@ -890,7 +890,16 @@ function applyLock(lock) {
 }
 
 // Anmeldung oder Versuche haben sich geändert.
+// Dokumente, für die schon ein Versuch bezahlt ist. Weitere Formate desselben Dokuments sind frei.
+const paidDocs = new WeakSet();
+
+// Wasserzeichen, bis das Dokument exportiert ist (dann ist der Versuch bezahlt). Unbegrenzte Konten sehen keins.
+function updateWatermark() {
+  editor.setWatermark(!hasUnlimited() && !(current && paidDocs.has(current)));
+}
+
 document.addEventListener('spickr-auth', () => {
+  updateWatermark();
   if (settings.view !== 'text') return;
   const lock = previewLock();
   // Ein schon bezahltes Dokument bleibt sichtbar, bis etwas Neues erzeugt wird.
@@ -961,6 +970,7 @@ function generate(byUser) {
   const { pages, missing } = result;
   const lines = result.noPaper ? [] : paperLines(settings.paper, settings);
   current = { pages, lines, title: result.title, locked: !!lock };
+  updateWatermark();
   editor.setDoc(pages, lines);
   warn.hidden = !missing.length;
   warn.textContent = missing.length ? `Fehlende Zeichen (bleiben leer): ${missing.join(' ')}` : '';
@@ -994,8 +1004,6 @@ async function thumbnail(type) {
 // GoodNotes zeigt PDF-Punkte 11/6-fach (132 ppi / 72). Abgelesen an der Papier-PDF aus GoodNotes (455,04 pt für 834,24).
 const GOODNOTES_PDF_SCALE = 6 / 11;
 
-// Dokumente, für die schon ein Versuch bezahlt ist. Weitere Formate desselben Dokuments sind frei.
-const paidDocs = new WeakSet();
 
 async function exportAs(kind) {
   if (!current?.pages.length) { alert('Es gibt noch nichts zu exportieren.'); return; }
@@ -1007,6 +1015,7 @@ async function exportAs(kind) {
     // Vorher eintragen: useAttempt meldet den neuen Stand sofort, und das letzte Dokument soll dabei sichtbar bleiben.
     paidDocs.add(doc);
     if (!(await useAttempt())) { paidDocs.delete(doc); generate(false); return; }
+    updateWatermark();
   }
   const title = exportTitle();
   const base = safeFileName(title);
