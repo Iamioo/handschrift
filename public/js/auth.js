@@ -8,6 +8,8 @@ const box = document.getElementById('auth');
 let me = null;          // Antwort von /api/me, solange angemeldet
 let apiOnline = false;  // false: keine API erreichbar, dann gibt es keine Grenze
 let checked = false;    // true, sobald /api/me geantwortet hat oder feststeht, dass es keine API gibt
+let limit = 3;          // kostenlose Versuche pro Tag, kommt vom Worker
+let promo = null;       // laufende Aktion vom Worker, oder null
 
 // Meldet der App, dass sich Anmeldung oder Versuche geändert haben.
 function changed() {
@@ -18,10 +20,10 @@ function changed() {
 export function previewLock() {
   if (!checked) return 'Anmeldung wird geprüft …';
   if (!apiOnline) return null;
-  if (!me) return 'Melde dich oben rechts mit Google an, um das Blatt in deiner Schrift zu sehen. Angemeldet hast du jeden Tag 3 kostenlose Versuche.';
+  if (!me) return `Melde dich oben rechts mit Google an, um das Blatt in deiner Schrift zu sehen. Angemeldet hast du jeden Tag ${limit} kostenlose Versuche.`;
   if (me.banned) return banText(me);
   if (me.unlimited || me.remaining > 0) return null;
-  return 'Deine Versuche für heute sind aufgebraucht. Morgen hast du wieder 3.';
+  return `Deine Versuche für heute sind aufgebraucht. Morgen hast du wieder ${limit}.`;
 }
 
 async function api(path, body) {
@@ -48,6 +50,7 @@ function usesText(u) {
 
 function showUser(u) {
   me = u;
+  setLimits(u);
   box.replaceChildren();
   const btn = document.createElement('button');
   btn.className = 'auth-profile';
@@ -293,7 +296,7 @@ function openProfile(message) {
 export async function useAttempt() {
   if (!apiOnline) return true;
   if (!me) {
-    alert('Zum Exportieren melde dich bitte oben rechts mit Google an. Angemeldet hast du jeden Tag 3 kostenlose Versuche.');
+    alert(`Zum Exportieren melde dich bitte oben rechts mit Google an. Angemeldet hast du jeden Tag ${limit} kostenlose Versuche.`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return false;
   }
@@ -310,7 +313,7 @@ export async function useAttempt() {
       alert(banText(err.data));
     } else if (err.status === 429) {
       if (err.data && err.data.loggedIn) showUser(err.data);
-      alert('Deine kostenlosen Versuche für heute sind aufgebraucht. Morgen hast du wieder 3.');
+      alert(`Deine kostenlosen Versuche für heute sind aufgebraucht. Morgen hast du wieder ${limit}.`);
     } else if (err.status === 401) {
       showLogin();
       alert('Deine Anmeldung ist abgelaufen. Bitte melde dich oben rechts neu an.');
@@ -333,7 +336,51 @@ async function start() {
   }
   apiOnline = true;
   checked = true;
+  setLimits(data);
   if (data.loggedIn) showUser(data); else showLogin();
+  showPromo();
+}
+
+/* ---------- Aktion ---------- */
+
+function setLimits(d) {
+  if (d && d.freePerDay) limit = d.freePerDay;
+  if (d && 'promo' in d) promo = d.promo || null;
+  document.querySelectorAll('[data-free-per-day]').forEach((el) => { el.textContent = String(limit); });
+}
+
+function promoUntilText(p) {
+  if (!p.until) return 'Solange die Testphase läuft,';
+  const d = new Date(p.until + 'T12:00:00');
+  return 'Bis ' + d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
+}
+
+// Einmal am Tag, solange die Aktion läuft.
+function showPromo() {
+  if (!promo) return;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+  try { if (localStorage.getItem('sp.promo.seen') === day) return; } catch { /* egal */ }
+  const dlg = document.createElement('dialog');
+  dlg.className = 'promo-dialog';
+  dlg.innerHTML = `
+    <form method="dialog">
+      <div class="promo-top"><span class="promo-big"></span><span class="promo-small">Versuche pro Tag</span></div>
+      <div class="promo-body">
+        <p class="eyebrow">Aktion zur Testphase</p>
+        <h3></h3>
+        <p class="promo-text"></p>
+        <button value="ok" class="primary promo-ok">Los geht’s</button>
+      </div>
+    </form>`;
+  dlg.querySelector('.promo-big').textContent = String(promo.freePerDay);
+  dlg.querySelector('h3').textContent = `${promo.freePerDay} statt ${promo.normal} kostenlose Versuche`;
+  dlg.querySelector('.promo-text').textContent = `Spickr ist gerade in der Testphase. ${promoUntilText(promo)} bekommst du jeden Tag ${promo.freePerDay} kostenlose Exporte in deiner Handschrift statt ${promo.normal}. Probeklausuren und Karteikarten sind sowieso kostenlos.`;
+  dlg.addEventListener('close', () => {
+    try { localStorage.setItem('sp.promo.seen', day); } catch { /* egal */ }
+    dlg.remove();
+  });
+  document.body.append(dlg);
+  dlg.showModal();
 }
 
 start();

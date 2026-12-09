@@ -3,7 +3,7 @@
 import { providers } from './providers/index.js';
 import { handleAdmin } from './admin.js';
 import {
-  COOKIE, SESSION_DAYS, FREE_PER_DAY, json, checkPost, readJson, readCookie, hash, now, today,
+  COOKIE, SESSION_DAYS, freePerDay, promoInfo, json, checkPost, readJson, readCookie, hash, now, today,
   currentUser, loadUser, isBanned, isUnlimited, publicUser, DELETE_DELAY, purgeDueAccounts,
 } from './lib.js';
 
@@ -43,6 +43,7 @@ async function handleApi(request, env, url) {
   if (pathname === '/api/warnings/seen' && method === 'POST') return warningsSeen(request, env);
   if (pathname === '/api/account/delete' && method === 'POST') return requestDelete(request, env);
   if (pathname === '/api/account/restore' && method === 'POST') return cancelDelete(request, env);
+  if (pathname === '/api/feedback' && method === 'POST') return sendFeedback(request, env);
 
   const login = pathname.match(/^\/api\/login\/([a-z]+)$/);
   if (login && method === 'POST') return loginWith(login[1], request, env);
@@ -94,7 +95,7 @@ async function loginWith(providerId, request, env) {
 // GET /api/me
 async function me(request, env) {
   const user = await currentUser(request, env);
-  if (!user) return json({ loggedIn: false });
+  if (!user) return json({ loggedIn: false, freePerDay: freePerDay(), promo: promoInfo() });
   return json(publicUser(user, await unseenWarnings(env, user.id)));
 }
 
@@ -122,7 +123,7 @@ async function useAttempt(request, env) {
     const free = await env.DB.prepare(
       `UPDATE users SET free_used = CASE WHEN free_day = ?2 THEN free_used + 1 ELSE 1 END, free_day = ?2
        WHERE id = ?1 AND (free_day IS NOT ?2 OR free_used < ?3)`
-    ).bind(user.id, day, FREE_PER_DAY).run();
+    ).bind(user.id, day, freePerDay()).run();
     if (!free.meta.changes) {
       const bonus = await env.DB.prepare('UPDATE users SET bonus = bonus - 1 WHERE id = ?1 AND bonus > 0')
         .bind(user.id).run();
@@ -200,4 +201,62 @@ async function unseenWarnings(env, userId) {
     'SELECT id, reason, created_at FROM warnings WHERE user_id = ?1 AND seen_at IS NULL ORDER BY id'
   ).bind(userId).all();
   return results.map((w) => ({ id: w.id, reason: w.reason, createdAt: w.created_at }));
+}
+
+// POST /api/feedback: Fehler, Ideen und Lob gehen an einen Discord-Kanal.
+// Die Webhook-Adresse liegt als Secret DISCORD_WEBHOOK im Worker, nie im Code (das Repo ist öffentlich).
+const FEEDBACK_KINDS = { fehler: ['Fehler', 0xff6b6b], idee: ['Idee', 0x7c6cf0], lob: ['Lob', 0x2ecc9a] };
+const feedbackLog = new Map(); // IP -> Zeitpunkte der letzten Nachrichten (pro Worker-Instanz)
+
+async function sendFeedback(request, env) {
+  const bad = checkPost(request);
+  if (bad) return bad;
+  if (!env.DISCORD_WEBHOOK) return json({ error: 'Feedback ist gerade nicht eingerichtet.' }, 503);
+
+  const body = await readJson(request);
+  const text = String(body?.text || '').trim();
+  if (body?.website) return json({ ok: true }); // Honigtopf-Feld: nur Bots füllen es aus
+  if (text.length < 3) return json({ error: 'Schreib bitte etwas mehr.' }, 400);
+
+  const ip = request.headers.get('CF-Connecting-IP') || 'unbekannt';
+  const t = Date.now();
+  const recent = (feedbackLog.get(ip) || []).filter((x) => t - x < 10 * 60 * 1000);
+  if (recent.length >= 5) return json({ error: 'Du hast gerade viel geschickt. Versuch es in ein paar Minuten noch mal.' }, 429);
+  recent.push(t);
+  feedbackLog.set(ip, recent);
+  if (feedbackLog.size > 5000) feedbackLog.clear();
+
+  const [label, color] = FEEDBACK_KINDS[body.kind] || FEEDBACK_KINDS.idee;
+  const user = await currentUser(request, env).catch(() => null);
+  // @everyone und @here fliegen raus, damit sie gar nicht erst im Kanal stehen.
+  const cut = (v, n) => String(v || '').replace(/@+\s*(everyone|here)/gi, '$1').slice(0, n);
+  const fields = [
+    { name: 'Bereich', value: cut(body.area, 60) || 'unbekannt', inline: true },
+    { name: 'Konto', value: user ? cut(user.username || `#${user.id}`, 60) : 'nicht angemeldet', inline: true },
+  ];
+  const contact = cut(body.contact, 200).trim();
+  if (contact) fields.push({ name: 'Kontakt', value: contact, inline: false });
+  fields.push({ name: 'Gerät', value: cut(request.headers.get('User-Agent'), 300) || 'unbekannt', inline: false });
+
+  const res = await fetch(env.DISCORD_WEBHOOK, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: 'Spickr Feedback',
+      allowed_mentions: { parse: [] }, // niemand kann über das Formular @everyone auslösen
+      embeds: [{
+        title: label,
+        description: cut(text, 3500),
+        color,
+        fields,
+        footer: { text: `Version ${cut(body.version, 30) || '?'}` },
+        timestamp: new Date().toISOString(),
+      }],
+    }),
+  });
+  if (!res.ok) {
+    console.error('Discord', res.status, await res.text().catch(() => ''));
+    return json({ error: 'Senden hat nicht geklappt. Versuch es später noch mal.' }, 502);
+  }
+  return json({ ok: true });
 }

@@ -4,6 +4,24 @@ export const COOKIE = '__Host-spickr_session';
 export const SESSION_DAYS = 30;
 // Kostenlose Versuche pro Nutzer und Tag. Ein Versuch = ein erzeugtes Dokument exportieren.
 export const FREE_PER_DAY = 3;
+// Aktion: mehr kostenlose Versuche pro Tag, solange Spickr in der Testphase ist.
+// until: letzter Tag der Aktion als "JJJJ-MM-TT", oder null, solange das Ende noch offen ist.
+// Zum sofortigen Beenden freePerDay auf 0 setzen.
+export const PROMO = { freePerDay: 5, until: null };
+
+export function promoActive() {
+  return PROMO.freePerDay > FREE_PER_DAY && (!PROMO.until || today() <= PROMO.until);
+}
+
+// Kostenlose Versuche pro Tag, die heute gelten.
+export function freePerDay() {
+  return promoActive() ? PROMO.freePerDay : FREE_PER_DAY;
+}
+
+// Was die Seite über die Aktion anzeigt, oder null.
+export function promoInfo() {
+  return promoActive() ? { freePerDay: PROMO.freePerDay, normal: FREE_PER_DAY, until: PROMO.until } : null;
+}
 // Diese Rollen haben keine Tagesgrenze.
 export const UNLIMITED_ROLES = ['admin', 'moderator'];
 export const ROLES = ['user', 'moderator', 'admin'];
@@ -102,7 +120,7 @@ export function isUnlimited(user) {
 
 export function freeLeft(user) {
   const usedToday = user.free_day === today() ? user.free_used : 0;
-  return Math.max(0, FREE_PER_DAY - usedToday);
+  return Math.max(0, freePerDay() - usedToday);
 }
 
 // Was der Nutzer über sich selbst sieht.
@@ -117,7 +135,8 @@ export function publicUser(user, warnings = []) {
     provider: user.provider,
     role: user.role,
     unlimited: isUnlimited(user),
-    freePerDay: FREE_PER_DAY,
+    freePerDay: freePerDay(),
+    promo: promoInfo(),
     freeLeft: left,
     bonus: user.bonus,
     remaining: left + user.bonus,
