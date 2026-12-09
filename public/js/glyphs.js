@@ -181,6 +181,26 @@ export class Pad {
     this.onLift();
   }
 
+  // Durchsichtige Vorlage: Großbuchstaben und Ziffern reichen bis zur oberen Linie, Kleinbuchstaben bis zur Mittellinie.
+  setHint(ch) { this.hint = ch || ''; this.redraw(); }
+
+  drawHint() {
+    const { ctx } = this;
+    const family = 'Figtree, -apple-system, "Segoe UI", sans-serif';
+    ctx.save();
+    ctx.font = `500 100px ${family}`;
+    const lower = /^[a-zäöüß]$/.test(this.hint);
+    const ref = ctx.measureText(lower ? 'x' : 'H').actualBoundingBoxAscent || (lower ? 52 : 70);
+    const target = lower ? -EM.xh : -EM.cap;               // Höhe in Schrift-Einheiten
+    const size = (target / ref) * 100 * this.scale;
+    ctx.font = `500 ${size}px ${family}`;
+    ctx.fillStyle = 'rgba(91, 79, 214, 0.18)';
+    ctx.textBaseline = 'alphabetic';
+    // Dort, wo gespeicherte Buchstaben beim Bearbeiten erscheinen.
+    ctx.fillText(this.hint, LEFT_PAD * this.scale, (0 - EM.top) * this.scale);
+    ctx.restore();
+  }
+
   clear() { this.strokes = []; this.redraw(); this.onChange(); }
   undo() { this.strokes.pop(); this.redraw(); this.onChange(); }
   set(strokes) { this.strokes = strokes.map((s) => s.map((p) => [...p])); this.redraw(); }
@@ -201,14 +221,7 @@ export class Pad {
     line(EM.xh, '#9fb2d1', [10, 6]);
     line(0, '#5b6f92', [], 2);
     line(EM.desc, '#c9d3e3', [2, 6]);
-    if (this.hint) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(31,95,191,0.07)';
-      ctx.font = `${0.9 * this.scale}px Georgia, serif`;
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText(this.hint, LEFT_PAD * this.scale, (0 - EM.top) * this.scale);
-      ctx.restore();
-    }
+    if (this.hint) this.drawHint();
     for (const s of this.strokes) strokePath(ctx, s, PEN_EM * this.scale, '#1b1f27', (p) => this.toPx(p));
   }
 }

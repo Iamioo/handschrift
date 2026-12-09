@@ -20,6 +20,7 @@ import { PACKS, packChars } from './charsets.js';
 import { useAttempt, previewLock, hasUnlimited } from './auth.js';
 import { openExams, openCards } from './lernen.js';
 import { openHome } from './home.js';
+import { openFontStyle, styledOptions } from './fontstyle.js';
 import './feedback.js';
 
 const $ = (id) => document.getElementById(id);
@@ -143,6 +144,7 @@ function renderFontList() {
       <div class="row">
         <button data-a="use">${f.id === settings.activeId ? 'Aktiv' : 'Verwenden'}</button>
         <button data-a="write">Weiter schreiben</button>
+        <button data-a="style">Erweitert${f.stil?.an ? ' · Stil an' : ''}</button>
         <button data-a="rename">Umbenennen</button>
         <button data-a="download">Herunterladen</button>
         <button data-a="delete" class="danger">Löschen</button>
@@ -159,6 +161,7 @@ function renderFontList() {
 function fontAction(f, a) {
   if (a === 'use') { settings.activeId = f.id; persist(); renderFontList(); }
   if (a === 'write') { settings.activeId = f.id; persist(); show('capture'); }
+  if (a === 'style') openFontStyle(f, () => { persist(); renderFontList(); });
   if (a === 'rename') {
     const name = prompt('Neuer Name', f.name);
     if (name) { f.name = name.trim(); persist(); renderFontList(); }
@@ -314,6 +317,7 @@ function startCapture() {
   const f = activeFont();
   if (!f) { show('fonts'); return; }
   $('cap-auto').checked = settings.auto;
+  $('cap-guide').checked = settings.guide !== false;
   if (!f.pass) f.pass = { idx: 0, added: {} };
   f.pass.idx = Math.min(f.pass.idx, charset().length - 1);
   cap.mode = 'pass';
@@ -331,6 +335,7 @@ function showChar() {
   const set = charset();
   const ch = currentChar();
   $('cap-target').textContent = ch;
+  pad.setHint(settings.guide === false ? '' : ch);
   if (cap.mode === 'single') {
     $('cap-title').textContent = `Neue Variante für „${ch}“`;
     $('cap-sub').textContent = `Schrift: ${f.name}`;
@@ -417,6 +422,7 @@ $('cap-back').addEventListener('click', back);
 $('cap-undo').addEventListener('click', () => pad.undo());
 $('cap-clear').addEventListener('click', () => pad.clear());
 $('cap-auto').addEventListener('change', (e) => { settings.auto = e.target.checked; saveSettings(settings); });
+$('cap-guide').addEventListener('change', (e) => { settings.guide = e.target.checked; saveSettings(settings); pad.setHint(settings.guide ? currentChar() : ''); });
 document.addEventListener('keydown', (e) => {
   if (settings.view !== 'capture' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
   if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); next(); }
@@ -939,7 +945,7 @@ function generate(byUser) {
       const doc = parseWorksheetText(settings.blattJson);
       const r0 = Math.min(2, Math.max(0.5, sheet[0].ph / sheet[0].pw));
       setPageSize(595.28, Math.round(595.28 * r0 * 100) / 100);
-      result = layoutWorksheet(doc, f, settings, sheet);
+      result = layoutWorksheet(doc, f, styledOptions(f, settings), sheet);
       result.title = doc.titel || 'Arbeitsblatt';
       result.noPaper = true;
       $('t-ki-info').textContent = `Arbeitsblatt „${result.title}“: ${result.pages.length} ${result.pages.length === 1 ? 'Seite' : 'Seiten'}. Ändern kannst du alles unter „Arbeitsblatt“.`;
@@ -954,7 +960,7 @@ function generate(byUser) {
     try {
       const hw = settings.source === 'aufgabe';
       const doc = parseSceneText(hw ? settings.aufgabenJson : settings.kiJson);
-      result = layoutScene(doc, f, settings);
+      result = layoutScene(doc, f, styledOptions(f, settings));
       $('t-ki-info').textContent = `„${doc.titel || (hw ? 'Aufgaben' : 'Tafelbild')}“: ${result.pages.length} ${result.pages.length === 1 ? 'Seite' : 'Seiten'}. Ändern kannst du die Datei unter „Tafel & Aufgaben“.`;
       result.title = doc.titel;
     } catch (err) {
@@ -965,10 +971,10 @@ function generate(byUser) {
       return;
     }
   } else {
-    result = layout(settings.text, f, settings);
+    result = layout(settings.text, f, styledOptions(f, settings));
   }
   const { pages, missing } = result;
-  const lines = result.noPaper ? [] : paperLines(settings.paper, settings);
+  const lines = result.noPaper ? [] : paperLines(settings.paper, styledOptions(f, settings));
   current = { pages, lines, title: result.title, locked: !!lock };
   updateWatermark();
   editor.setDoc(pages, lines);

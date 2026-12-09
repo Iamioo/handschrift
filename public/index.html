@@ -12,13 +12,13 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=2026-12-10i">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-10k">
   <script>
     // Versionsnummer bei jeder Änderung an JS- oder CSS-Dateien erhöhen (auch oben beim Stylesheet).
     // Safari hält Dateien sonst bis zu zehn Minuten im Cache und mischt alte und neue Skripte.
-    window.HS_VERSION = '2026-12-10i';
+    window.HS_VERSION = '2026-12-10k';
     (() => {
-      const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben', 'auth', 'lernen', 'home', 'feedback',
+      const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben', 'auth', 'lernen', 'home', 'feedback', 'fontstyle',
         'formats/goodnotes', 'formats/zip', 'formats/bplist', 'formats/md5', 'formats/readers', 'formats/notability'];
       const imports = {};
       for (const f of files) {
@@ -214,8 +214,9 @@
         </div>
         <div class="row center small">
           <label><input type="checkbox" id="cap-auto"> Automatisch weiter nach dem Absetzen</label>
+          <label><input type="checkbox" id="cap-guide"> Vorlage anzeigen</label>
         </div>
-        <p class="muted small center">Schreib den Buchstaben auf die Grundlinie (dunkle Linie). Kleinbuchstaben reichen bis zur gestrichelten Mittellinie. Leer lassen und „Weiter“ überspringt ein Zeichen.</p>
+        <p class="muted small center">Schreib den Buchstaben auf die Grundlinie (dunkle Linie). Der blasse Buchstabe zeigt dir die Größe: Großbuchstaben reichen bis zur oberen Linie, Kleinbuchstaben bis zur gestrichelten Mittellinie. Leer lassen und „Weiter“ überspringt ein Zeichen.</p>
       </div>
       <div class="panel">
         <h3>Übersicht</h3>

@@ -91,6 +91,10 @@ export const DEFAULT_OPTS = {
 // adv ist der Vorschub in em (mal Schriftgröße = Punkte).
 export function makeGlyphMaker(font, o, rnd, missing) {
   const v = o.variation;
+  // Schriftstil (fontstyle.js): Neigung in Grad, Breite, wie stark die Grundlinie hüpft.
+  const shear = Math.tan(((o.slant || 0) * Math.PI) / 180);
+  const wx = o.widthScale || 1;
+  const wobble = o.wobble ?? 1;
   const lastVar = {};
   return (ch) => {
     const L = lookup(font, ch);
@@ -105,19 +109,20 @@ export function makeGlyphMaker(font, o, rnd, missing) {
     const vr = vars[idx];
     const sc = 1 + (rnd() - 0.5) * 2 * 0.06 * v;
     const rot = (rnd() - 0.5) * 2 * 0.045 * v;
-    const dy = (rnd() - 0.5) * 2 * 0.03 * v;
+    const dy = (rnd() - 0.5) * 2 * 0.03 * v * wobble;
     const extra = (rnd() - 0.5) * 2 * 0.03 * v;
     const strokes = L.dots ? vr.strokes.concat(umlautDots(vr, L.upper, rnd)) : vr.strokes;
-    return { strokes, sc, rot, dy, adv: vr.w * sc + o.letterSpacing + extra };
+    return { strokes, sc, rot, dy, wx, shear, adv: vr.w * sc * wx + o.letterSpacing + extra };
   };
 }
 
 // Punkte eines Zeichens auf der Seite. x: linker Rand, y: Grundlinie, slope: Neigung der Zeile ab slopeX.
 export function glyphPoints(gl, x, y, size, slope = 0, slopeX = x) {
   const cos = Math.cos(gl.rot), sin = Math.sin(gl.rot);
+  const wx = gl.wx || 1, shear = gl.shear || 0;
   return gl.strokes.map((s) => s.map(([px, py, p]) => {
-    const ex = (px * cos - py * sin) * gl.sc;
     const ey = (px * sin + py * cos) * gl.sc;
+    const ex = (px * cos - py * sin) * gl.sc * wx - ey * shear; // y nach oben ist negativ: Neigung nach rechts
     const X = x + ex * size;
     const Y = y + (gl.dy + ey) * size + (X - slopeX) * slope;
     return [Math.round(X * 100) / 100, Math.round(Y * 100) / 100, p];
@@ -137,7 +142,8 @@ export function layout(text, font, o) {
   const glyph = makeGlyphMaker(font, o, rnd, missing);
   let page, y, x = left, slope = 0, gid = 0;
 
-  const newSlope = () => { slope = (rnd() - 0.5) * 2 * 0.01 * v; };
+  const drift = Math.tan(((o.drift || 0) * Math.PI) / 180);
+  const newSlope = () => { slope = -drift + (rnd() - 0.5) * 2 * 0.01 * v; };
   const newPage = () => { page = { strokes: [] }; pages.push(page); y = top + size; };
   const newLine = () => {
     x = left; y += lh; newSlope();

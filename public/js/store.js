@@ -45,7 +45,7 @@ export function fontFromFile(text) {
     throw new Error('Das ist keine Spickr-Schriftdatei.');
   }
   const f = data.font;
-  return { ...newFont(f.name || 'Importiert'), passes: f.passes || 0, glyphs: f.glyphs };
+  return { ...newFont(f.name || 'Importiert'), passes: f.passes || 0, glyphs: f.glyphs, ...(f.stil ? { stil: f.stil } : {}) };
 }
 
 export function safeFileName(name) {

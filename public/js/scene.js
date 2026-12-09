@@ -297,7 +297,7 @@ function measure(ctx, text, size) {
   for (const ch of text) {
     if (ch === ' ') { w += ctx.o.wordSpacing * size; continue; }
     const L = lookup(ctx.font, ch);
-    w += ((L ? L.variants[0].w : 0.45) + ctx.o.letterSpacing) * size;
+    w += ((L ? L.variants[0].w * (ctx.o.widthScale || 1) : 0.45) + ctx.o.letterSpacing) * size;
   }
   return w;
 }
@@ -355,7 +355,7 @@ function emitLine(ctx, line, x0, width, align, size, y, opts = {}) {
   if (align === 'mitte' || align === 'center') x = x0 + Math.max(0, (width - line.w) / 2);
   else if (align === 'rechts' || align === 'right') x = x0 + Math.max(0, width - line.w);
   const startX = x;
-  const slope = (ctx.rnd() - 0.5) * 2 * 0.008 * v * Math.min(1, 300 / Math.max(width, 1));
+  const slope = -Math.tan(((ctx.o.drift || 0) * Math.PI) / 180) + (ctx.rnd() - 0.5) * 2 * 0.008 * v * Math.min(1, 300 / Math.max(width, 1));
   const penW = ctx.penW * (size / ctx.size) ** 0.6 * (opts.weight || 1);
   let g = ctx.gid();
   for (const it of line.items) {
