@@ -121,7 +121,10 @@ function build() {
     <div class="fs-card">
       <div class="fs-title"><b>Schriftstil aus Foto</b><span class="ea-badge">Early Access</span></div>
       <p class="muted small">Eine KI schaut sich ein Foto deiner normalen Handschrift an und misst Abstände, Neigung und Rhythmus. Spickr setzt deine Buchstaben dann so, wie du wirklich schreibst. Die Funktion ist neu und kann noch danebenliegen. Du kannst sie jederzeit aus- und wieder einschalten.</p>
-      <label class="switch"><input type="checkbox" id="fs-on"><span class="track"></span> <span id="fs-on-text">Schriftstil verwenden</span></label>
+      <div class="fs-switch-row">
+        <label class="switch"><input type="checkbox" id="fs-on"><span class="track"></span> <span id="fs-on-text">Schriftstil verwenden</span></label>
+        <button type="button" class="linkish fs-del" id="fs-reset">Stil löschen</button>
+      </div>
       <dl class="fs-values" id="fs-values"></dl>
     </div>
     <ol class="fs-steps">
@@ -146,12 +149,16 @@ function build() {
         <b>Antwort einfügen</b>
         <textarea id="fs-answer" rows="4" placeholder="Die ganze Antwort der KI hier einfügen"></textarea>
         <div class="row tight">
-          <button type="button" class="primary" id="fs-apply">Übernehmen</button>
-          <button type="button" id="fs-reset">Stil löschen</button>
+          <button type="button" class="paste-btn" id="fs-paste">Einfügen</button>
         </div>
       </li>
-    </ol>
-    <p class="fs-status small" id="fs-status" role="status"></p>`;
+      <li>
+        <b>Übernehmen</b>
+        <span class="muted small">Spickr liest die Werte aus der Antwort und schaltet den Stil für diese Schrift ein.</span>
+        <p class="fs-status small" id="fs-status" role="status"></p>
+        <button type="button" class="primary fs-done" id="fs-apply">Übernehmen und schließen</button>
+      </li>
+    </ol>`;
   document.body.append(dlg);
 
   const status = (t, err) => { el('fs-status').textContent = t; el('fs-status').classList.toggle('err', !!err); };
@@ -186,18 +193,36 @@ function build() {
     status('Dieser Browser kann keine Fotos an Apps schicken. Der Prompt ist kopiert, häng das Foto im KI-Chat selbst an.');
   });
 
-  el('fs-apply').addEventListener('click', () => {
+  el('fs-paste').addEventListener('click', async () => {
     try {
-      const werte = parseStyle(el('fs-answer').value);
+      el('fs-answer').value = await navigator.clipboard.readText();
+      syncDone();
+      status('Eingefügt. Jetzt unten auf „Übernehmen und schließen“ tippen.');
+    } catch {
+      status('Kein Zugriff auf die Zwischenablage. Füge den Text mit langem Tippen ins Feld ein.', true);
+    }
+  });
+
+  // Schritt 4: Antwort übernehmen und das Fenster schließen. Ohne neue Antwort schließt der Knopf nur.
+  el('fs-apply').addEventListener('click', () => {
+    const raw = el('fs-answer').value.trim();
+    if (!raw) {
+      if (ctx.font.stil) { dlg.close(); return; }
+      status('Füg zuerst in Schritt 3 die Antwort der KI ein.', true);
+      el('fs-answer').focus();
+      return;
+    }
+    try {
+      const werte = parseStyle(raw);
       ctx.font.stil = { an: true, werte, datum: new Date().toISOString() };
       el('fs-answer').value = '';
       ctx.onSave();
-      fill();
-      status('Übernommen. Unter „Text & Export“ siehst du deine Schrift jetzt mit diesem Stil.');
+      dlg.close();
     } catch (err) {
       status(err.message || String(err), true);
     }
   });
+  el('fs-answer').addEventListener('input', () => syncDone());
 
   el('fs-reset').addEventListener('click', () => {
     if (!ctx.font.stil) return;
@@ -223,6 +248,7 @@ function fill() {
   el('fs-on').disabled = !st;
   el('fs-on-text').textContent = !st ? 'Noch kein Stil gemessen' : st.an ? 'Schriftstil an' : 'Schriftstil aus';
   el('fs-reset').hidden = !st;
+  syncDone();
   const dl = el('fs-values');
   dl.innerHTML = '';
   dl.hidden = !st;
@@ -240,6 +266,10 @@ function fill() {
     d.querySelector('dd').textContent = v;
     dl.append(d);
   }
+}
+
+function syncDone() {
+  el('fs-apply').textContent = !el('fs-answer').value.trim() && ctx.font.stil ? 'Fertig' : 'Übernehmen und schließen';
 }
 
 export function openFontStyle(font, onSave) {

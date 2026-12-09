@@ -729,3 +729,57 @@ a.button { text-decoration: none; color: var(--text); }
 .pp-preview { display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: start; margin-top: 10px; }
 .pp-preview canvas { width: 110px; height: auto; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); background: #fff; }
 .pp-preview .fs-values { grid-template-columns: 1fr; margin: 0; }
+
+/* Einfügen-Knopf unter jedem Antwort-Feld: Zwischenablage ohne langes Drücken */
+.paste-btn { display: inline-flex; align-items: center; gap: 7px; background: var(--blue, #5aa9ff); color: #061a33; box-shadow: 0 3px 0 var(--blue-d, #3a86d9); font-weight: 800; }
+.paste-btn::before {
+  content: ''; width: 16px; height: 16px; flex: none; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='4' width='12' height='17' rx='2'/%3E%3Cpath d='M9 4V3h6v1M9 10h6M9 14h6M9 18h3'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='4' width='12' height='17' rx='2'/%3E%3Cpath d='M9 4V3h6v1M9 10h6M9 14h6M9 18h3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fs-done { display: block; width: 100%; min-height: 52px; font-size: 17px; margin-top: 8px; }
+.fs-steps .fs-status { margin: 6px 0 0; }
+.fs-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fs-del { color: var(--coral); font-size: 14px; }
+.fs-card > .fs-del { margin-top: 8px; }
+
+/* Tipp-Knöpfe statt Schieberegler */
+.step-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.step-row.two .stepper { flex: 1 1 0; }
+.step-row > .stepper { flex: 1; }
+.stepper { display: flex; align-items: center; background: var(--bg-2); border-radius: 999px; padding: 3px; min-width: 0; height: 44px; }
+.stepper button { width: 38px; height: 38px; min-height: 0; padding: 0; border-radius: 50%; font-size: 22px; line-height: 1; flex: none; background: var(--panel-2); color: var(--text); box-shadow: none; }
+.stepper button:hover { transform: none; box-shadow: none; background: var(--accent); }
+.stepper button:active { transform: scale(.92); }
+.st-val { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.1; text-align: center; }
+.st-val small { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.st-val b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.step-row .color-pick { flex: none; margin: 0; }
+
+/* Niedrige Bildschirme (iPad mini quer, Safari mit Tableiste): alles etwas flacher, damit nichts scrollt. */
+@media (max-height: 760px) and (min-width: 700px) {
+  .controls textarea { min-height: 40px; }
+  .controls .seg button { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+  .controls .seg-row { margin-bottom: 5px; }
+  .controls .stepper { height: 38px; }
+  .controls .stepper button { width: 32px; height: 32px; font-size: 19px; }
+  .controls .step-row { margin-bottom: 6px; }
+  .controls .ctl-grid button { min-height: 36px; }
+  .controls .export-grid button { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
+  .controls .custom-paper { min-height: 38px; }
+  .controls .custom-paper button { min-height: 32px; }
+}
+@media (max-height: 760px) and (min-width: 700px) {
+  .controls { padding: 10px 14px; }
+  .controls label { margin-bottom: 5px; }
+  .controls .more { margin-top: 2px; padding-top: 4px; }
+  .controls .more summary { padding: 2px 0 4px; }
+  .export-box { margin-top: 6px; padding-top: 8px; }
+}
+@media (max-width: 900px) and (min-width: 700px) {
+  .controls .stepper button { width: 30px; height: 30px; font-size: 18px; }
+  .controls .st-val b { font-size: 13px; }
+  .controls .step-row.two { gap: 6px; }
+  .controls #t-preset button, .controls #t-paper-seg button { font-size: 12.5px; padding-left: 2px; padding-right: 2px; }
+  .controls .seg-row { grid-template-columns: 44px 1fr; }
+}
