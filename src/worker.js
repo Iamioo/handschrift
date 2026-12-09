@@ -1,14 +1,14 @@
 // Worker für spickr.net: liefert die statische Seite aus public/ und die API unter /api/.
 
 import { providers } from './providers/index.js';
+import { handleAdmin } from './admin.js';
+import {
+  COOKIE, SESSION_DAYS, FREE_PER_DAY, json, checkPost, readJson, readCookie, hash, now, today,
+  currentUser, loadUser, isBanned, isUnlimited, publicUser,
+} from './lib.js';
 
-const COOKIE = '__Host-spickr_session';
-const SESSION_DAYS = 30;
-// Kostenlose Versuche pro Nutzer und Tag. Ein Versuch = ein erzeugtes Dokument exportieren.
-const FREE_PER_DAY = 3;
-// Diese Rollen haben keine Tagesgrenze.
-const UNLIMITED_ROLES = ['admin', 'moderator'];
 // Benutzername: 3 bis 20 Zeichen, Buchstaben (auch Umlaute), Ziffern, Punkt, Unterstrich, Bindestrich.
+// Jeder Name kommt nur einmal vor, Groß- und Kleinschreibung zählen dabei nicht (Index in migrations/0002).
 const USERNAME = /^[A-Za-z0-9ÄÖÜäöüß._-]{3,20}$/;
 
 export default {
@@ -30,10 +30,12 @@ async function handleApi(request, env, url) {
   const { pathname } = url;
   const method = request.method;
 
+  if (pathname.startsWith('/api/admin/')) return handleAdmin(request, env, url);
   if (pathname === '/api/me' && method === 'GET') return me(request, env);
   if (pathname === '/api/logout' && method === 'POST') return logout(request, env);
   if (pathname === '/api/use' && method === 'POST') return useAttempt(request, env);
   if (pathname === '/api/profile' && method === 'POST') return saveProfile(request, env);
+  if (pathname === '/api/warnings/seen' && method === 'POST') return warningsSeen(request, env);
 
   const login = pathname.match(/^\/api\/login\/([a-z]+)$/);
   if (login && method === 'POST') return loginWith(login[1], request, env);
@@ -48,13 +50,8 @@ async function loginWith(providerId, request, env) {
 
   const bad = checkPost(request);
   if (bad) return bad;
-
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: 'Ungültige Anfrage' }, 400);
-  }
+  const body = await readJson(request);
+  if (!body) return json({ error: 'Ungültige Anfrage' }, 400);
 
   let identity;
   try {
@@ -71,16 +68,16 @@ async function loginWith(providerId, request, env) {
   ).bind(userId, provider.id, identity.email).run();
 
   const token = crypto.randomUUID();
-  const now = Math.floor(Date.now() / 1000);
-  const expires = now + SESSION_DAYS * 24 * 60 * 60;
+  const t = now();
+  const expires = t + SESSION_DAYS * 24 * 60 * 60;
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1 AND expires_at < ?2').bind(userId, now),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1 AND expires_at < ?2').bind(userId, t),
     env.DB.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?1, ?2, ?3)')
       .bind(await hash(token), userId, expires),
   ]);
 
   const user = await loadUser(env, userId);
-  return json(publicUser(user), 200, {
+  return json(publicUser(user, await unseenWarnings(env, userId)), 200, {
     'Set-Cookie': `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 24 * 60 * 60}`,
   });
 }
@@ -89,7 +86,7 @@ async function loginWith(providerId, request, env) {
 async function me(request, env) {
   const user = await currentUser(request, env);
   if (!user) return json({ loggedIn: false });
-  return json(publicUser(user));
+  return json(publicUser(user, await unseenWarnings(env, user.id)));
 }
 
 // POST /api/logout
@@ -109,8 +106,9 @@ async function useAttempt(request, env) {
   if (bad) return bad;
   const user = await currentUser(request, env);
   if (!user) return json({ error: 'Nicht angemeldet' }, 401);
+  if (isBanned(user)) return json({ error: 'Konto gesperrt', ...publicUser(user) }, 403);
 
-  if (!UNLIMITED_ROLES.includes(user.role)) {
+  if (!isUnlimited(user)) {
     const day = today();
     const free = await env.DB.prepare(
       `UPDATE users SET free_used = CASE WHEN free_day = ?2 THEN free_used + 1 ELSE 1 END, free_day = ?2
@@ -133,13 +131,10 @@ async function saveProfile(request, env) {
   if (bad) return bad;
   const user = await currentUser(request, env);
   if (!user) return json({ error: 'Nicht angemeldet' }, 401);
+  if (isBanned(user)) return json({ error: 'Dein Konto ist gesperrt.' }, 403);
 
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: 'Ungültige Anfrage' }, 400);
-  }
+  const body = await readJson(request);
+  if (!body) return json({ error: 'Ungültige Anfrage' }, 400);
   const name = typeof body.username === 'string' ? body.username.trim() : '';
   if (name && !USERNAME.test(name)) {
     return json({ error: 'Der Name muss 3 bis 20 Zeichen lang sein: Buchstaben, Ziffern, Punkt, Unterstrich oder Bindestrich.' }, 400);
@@ -153,71 +148,20 @@ async function saveProfile(request, env) {
   return json(publicUser(await loadUser(env, user.id)));
 }
 
-// Heutiges Datum in deutscher Zeit, z. B. "2026-12-09". Um Mitternacht gibt es neue Versuche.
-function today() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+// POST /api/warnings/seen: alle offenen Verwarnungen als gelesen markieren.
+async function warningsSeen(request, env) {
+  const bad = checkPost(request);
+  if (bad) return bad;
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: 'Nicht angemeldet' }, 401);
+  await env.DB.prepare("UPDATE warnings SET seen_at = datetime('now') WHERE user_id = ?1 AND seen_at IS NULL")
+    .bind(user.id).run();
+  return json({ ok: true });
 }
 
-// Nutzer zur Session im Cookie, oder null.
-export async function currentUser(request, env) {
-  const token = readCookie(request, COOKIE);
-  if (!token) return null;
-  const now = Math.floor(Date.now() / 1000);
-  return env.DB.prepare(
-    `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.token = ?1 AND s.expires_at > ?2`
-  ).bind(await hash(token), now).first();
-}
-
-function loadUser(env, id) {
-  return env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(id).first();
-}
-
-function publicUser(user) {
-  const usedToday = user.free_day === today() ? user.free_used : 0;
-  const freeLeft = Math.max(0, FREE_PER_DAY - usedToday);
-  return {
-    loggedIn: true,
-    email: user.email,
-    username: user.username || null,
-    provider: user.provider,
-    role: user.role,
-    unlimited: UNLIMITED_ROLES.includes(user.role),
-    freePerDay: FREE_PER_DAY,
-    freeLeft,
-    bonus: user.bonus,
-    remaining: freeLeft + user.bonus,
-  };
-}
-
-// Schutz gegen Anfragen von fremden Seiten: nur JSON und nur vom eigenen Origin.
-function checkPost(request) {
-  const type = request.headers.get('Content-Type') || '';
-  if (!type.startsWith('application/json')) return json({ error: 'JSON erwartet' }, 415);
-  const origin = request.headers.get('Origin');
-  if (origin && origin !== new URL(request.url).origin) return json({ error: 'Fremder Ursprung' }, 403);
-  return null;
-}
-
-function readCookie(request, name) {
-  const header = request.headers.get('Cookie') || '';
-  for (const part of header.split(';')) {
-    const i = part.indexOf('=');
-    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
-  }
-  return null;
-}
-
-// In D1 steht nur der Hash des Tokens. Wer die Datenbank liest, kann damit keine Session übernehmen.
-async function hash(token) {
-  const data = new TextEncoder().encode(token);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function json(data, status = 200, headers = {}) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers },
-  });
+async function unseenWarnings(env, userId) {
+  const { results } = await env.DB.prepare(
+    'SELECT id, reason, created_at FROM warnings WHERE user_id = ?1 AND seen_at IS NULL ORDER BY id'
+  ).bind(userId).all();
+  return results.map((w) => ({ id: w.id, reason: w.reason, createdAt: w.created_at }));
 }

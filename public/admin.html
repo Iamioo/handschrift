@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Admin · Spickr</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-09e">
+</head>
+<body class="admin">
+  <header class="topbar">
+    <div class="brand">Spickr Admin</div>
+    <a href="/" class="button">Zurück zur App</a>
+  </header>
+  <main>
+    <p id="adm-denied" class="panel warn" hidden></p>
+
+    <div id="adm-app" hidden>
+      <section class="panel">
+        <h2>Nutzer</h2>
+        <div class="row">
+          <input id="adm-q" type="search" placeholder="Name oder E-Mail suchen" spellcheck="false" autocomplete="off">
+          <button id="adm-search" class="primary">Suchen</button>
+        </div>
+        <p id="adm-count" class="muted small"></p>
+        <div class="table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Versuche</th><th>Status</th></tr>
+            </thead>
+            <tbody id="adm-users"></tbody>
+          </table>
+        </div>
+        <div class="row">
+          <button id="adm-prev">Zurück</button>
+          <button id="adm-next">Weiter</button>
+        </div>
+      </section>
+
+      <section class="panel" id="adm-detail" hidden>
+        <h2 id="ud-title"></h2>
+        <p id="ud-meta" class="muted small"></p>
+        <p id="ud-status"></p>
+        <p id="ud-msg" class="small"></p>
+
+        <div class="adm-grid">
+          <div class="adm-box" data-admin-only>
+            <h3>Versuche</h3>
+            <label class="field">Bonus-Versuche hinzufügen (negativ zieht ab)
+              <input id="ud-bonus" type="number" step="1" value="10">
+            </label>
+            <div class="row">
+              <button id="ud-bonus-go" class="primary">Hinzufügen</button>
+              <button id="ud-reset">Heute zurücksetzen</button>
+            </div>
+            <div class="row">
+              <button id="ud-unlimited"></button>
+            </div>
+          </div>
+
+          <div class="adm-box" data-admin-only>
+            <h3>Rolle</h3>
+            <div class="row">
+              <select id="ud-role">
+                <option value="user">Nutzer</option>
+                <option value="moderator">Moderator</option>
+                <option value="admin">Admin</option>
+              </select>
+              <button id="ud-role-go">Rolle speichern</button>
+            </div>
+            <p class="muted small">Moderatoren können Nutzer verwarnen und sperren, aber keine Versuche oder Rollen vergeben.</p>
+          </div>
+
+          <div class="adm-box">
+            <h3>Verwarnen</h3>
+            <label class="field">Grund (sieht der Nutzer beim nächsten Besuch)
+              <textarea id="ud-warn-reason" rows="2" maxlength="500"></textarea>
+            </label>
+            <div class="row"><button id="ud-warn">Verwarnen</button></div>
+          </div>
+
+          <div class="adm-box">
+            <h3>Sperren</h3>
+            <label class="field">Grund (sieht der Nutzer)
+              <textarea id="ud-ban-reason" rows="2" maxlength="500"></textarea>
+            </label>
+            <div class="row">
+              <select id="ud-ban-days">
+                <option value="1">1 Tag</option>
+                <option value="7">7 Tage</option>
+                <option value="30">30 Tage</option>
+                <option value="">Dauerhaft</option>
+              </select>
+              <button id="ud-ban" class="danger">Sperren</button>
+              <button id="ud-unban">Entsperren</button>
+            </div>
+          </div>
+        </div>
+
+        <h3>Verwarnungen</h3>
+        <ul id="ud-warnings" class="adm-list"></ul>
+        <h3>Verlauf</h3>
+        <ul id="ud-log" class="adm-list"></ul>
+      </section>
+
+      <section class="panel">
+        <h2>Letzte Aktionen</h2>
+        <ul id="adm-log" class="adm-list"></ul>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="js/admin.js?v=2026-12-09e"></script>
+</body>
+</html>

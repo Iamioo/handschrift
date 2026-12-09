@@ -23,6 +23,7 @@ async function api(path, body) {
 }
 
 function usesText(u) {
+  if (u.banned) return 'Gesperrt';
   if (u.unlimited) return 'Unbegrenzt';
   return u.bonus > 0 ? `${u.freeLeft} + ${u.bonus} Bonus` : `${u.freeLeft} von ${u.freePerDay}`;
 }
@@ -42,9 +43,47 @@ function showUser(u) {
   uses.textContent = usesText(u);
   uses.title = 'Verbleibende Versuche heute';
   btn.append(name, uses);
+  if (u.banned) uses.classList.add('banned');
   btn.addEventListener('click', openProfile);
   box.append(btn);
   if (dialog && dialog.open) fillProfile();
+  if (u.warnings && u.warnings.length) showWarnings(u.warnings);
+}
+
+function formatDate(unixSeconds) {
+  return new Date(unixSeconds * 1000).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function banText(u) {
+  const until = u.bannedUntil ? `bis ${formatDate(u.bannedUntil)}` : 'dauerhaft';
+  return `Dein Konto ist ${until} gesperrt.` + (u.banReason ? ` Grund: ${u.banReason}` : '');
+}
+
+/* ---------- Verwarnungen ---------- */
+
+let warnDialog = null;
+
+function showWarnings(list) {
+  if (!warnDialog) {
+    warnDialog = document.createElement('dialog');
+    warnDialog.className = 'profile-dialog';
+    warnDialog.innerHTML = `
+      <form method="dialog" class="dlg">
+        <h3>Verwarnung</h3>
+        <p class="small">Ein Admin oder Moderator hat dich verwarnt. Bei weiteren Verstößen kann dein Konto gesperrt werden.</p>
+        <ul id="wn-list" class="warn-list"></ul>
+        <div class="row"><button value="ok" class="primary">Verstanden</button></div>
+      </form>`;
+    document.body.append(warnDialog);
+    warnDialog.addEventListener('close', () => { api('/api/warnings/seen', {}).catch(() => {}); });
+  }
+  const ul = warnDialog.querySelector('#wn-list');
+  ul.replaceChildren(...list.map((w) => {
+    const li = document.createElement('li');
+    li.textContent = w.reason;
+    return li;
+  }));
+  if (!warnDialog.open) warnDialog.showModal();
 }
 
 function loadGis() {
@@ -111,9 +150,11 @@ function buildDialog() {
         <button type="button" id="pf-save" class="primary">Namen speichern</button>
       </div>
       <p id="pf-msg" class="small"></p>
+      <p id="pf-ban" class="small warn" hidden></p>
       <h3>Versuche</h3>
       <p id="pf-uses"></p>
       <p class="muted small">Ein Versuch heißt: ein erzeugtes Dokument exportieren. Exportierst du dasselbe Dokument in weiteren Formaten, kostet das nichts extra. Um Mitternacht gibt es neue Versuche.</p>
+      <p id="pf-admin" hidden><a href="/admin" class="button">Admin-Bereich öffnen</a></p>
       <div class="row">
         <button type="button" id="pf-logout">Abmelden</button>
         <button value="close">Schließen</button>
@@ -155,12 +196,16 @@ function fillProfile() {
   dialog.querySelector('#pf-email').textContent = `Angemeldet mit Google als ${me.email || 'unbekannt'}`;
   dialog.querySelector('#pf-name').value = me.username || '';
   let text;
-  if (me.unlimited) text = 'Du hast als Admin oder Moderator unbegrenzt viele Versuche.';
+  if (me.unlimited) text = 'Du hast unbegrenzt viele Versuche.';
   else {
     text = `Heute noch ${me.freeLeft} von ${me.freePerDay} kostenlosen Versuchen.`;
     if (me.bonus > 0) text += ` Dazu kommen ${me.bonus} Bonus-Versuche.`;
   }
   dialog.querySelector('#pf-uses').textContent = text;
+  const ban = dialog.querySelector('#pf-ban');
+  ban.hidden = !me.banned;
+  if (me.banned) ban.textContent = banText(me);
+  dialog.querySelector('#pf-admin').hidden = !(me.role === 'admin' || me.role === 'moderator');
 }
 
 function openProfile() {
@@ -180,11 +225,18 @@ export async function useAttempt() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return false;
   }
+  if (me.banned) {
+    alert(banText(me));
+    return false;
+  }
   try {
     showUser(await api('/api/use', {}));
     return true;
   } catch (err) {
-    if (err.status === 429) {
+    if (err.status === 403 && err.data && err.data.banned) {
+      showUser(err.data);
+      alert(banText(err.data));
+    } else if (err.status === 429) {
       if (err.data && err.data.loggedIn) showUser(err.data);
       alert('Deine kostenlosen Versuche für heute sind aufgebraucht. Morgen hast du wieder 3.');
     } else if (err.status === 401) {

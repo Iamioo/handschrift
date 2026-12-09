@@ -47,7 +47,10 @@ Die Seitendateien liegen in `public/`, Pfade mit `js/` in der Tabelle liegen dor
 
 | Datei | Inhalt |
 |-------|--------|
-| `src/worker.js` | Cloudflare Worker: statische Seite, `/api/login/<anbieter>`, `/api/me`, `/api/logout` |
+| `src/worker.js` | Cloudflare Worker: statische Seite, Login, Profil, Versuche (`/api/login/<anbieter>`, `/api/me`, `/api/use`, `/api/profile`) |
+| `src/admin.js` | Admin-API unter `/api/admin/`: Nutzer suchen, Versuche vergeben, Rollen, Verwarnen, Sperren |
+| `src/lib.js` | Gemeinsame Hilfen für Worker und Admin-API |
+| `admin.html`, `js/admin.js` | Admin-Bereich unter spickr.net/admin |
 | `src/providers/` | Login-Anbieter (bisher Google), je eine Datei mit `verify` |
 | `migrations/` | Schema der D1-Datenbank |
 | `js/auth.js` | Anmeldung oben rechts |
