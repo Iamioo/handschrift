@@ -6,17 +6,19 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Spickr">
-  <meta name="theme-color" content="#1f3a5f">
+  <meta name="theme-color" content="#0b0e1a">
+  <meta name="description" content="Spickr schreibt Tafelbilder, Hausaufgaben und Arbeitsblätter in deiner eigenen Handschrift. Dazu Probeklausuren und Karteikarten aus jedem KI-Chat.">
   <title>Spickr</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=2026-12-09g">
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css?v=2026-12-09h">
   <script>
     // Versionsnummer bei jeder Änderung an JS- oder CSS-Dateien erhöhen (auch oben beim Stylesheet).
     // Safari hält Dateien sonst bis zu zehn Minuten im Cache und mischt alte und neue Skripte.
-    window.HS_VERSION = '2026-12-09g';
+    window.HS_VERSION = '2026-12-09h';
     (() => {
-      const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben', 'auth',
+      const files = ['app', 'store', 'pdf', 'glyphs', 'render', 'template', 'editor', 'testfont', 'scene', 'symbols', 'kiprompt', 'kiexample', 'formula', 'charsets', 'worksheet', 'kiblatt', 'kiaufgaben', 'auth', 'lernen', 'home',
         'formats/goodnotes', 'formats/zip', 'formats/bplist', 'formats/md5', 'formats/readers', 'formats/notability'];
       const imports = {};
       for (const f of files) {
@@ -30,21 +32,105 @@
     })();
   </script>
 </head>
-<body>
+<body data-area="home">
   <header class="topbar">
-    <div class="brand">✍︎ Spickr</div>
-    <nav class="tabs" role="tablist">
-      <button class="tab" data-view="fonts">Schriften</button>
-      <button class="tab" data-view="capture">Alphabet schreiben</button>
-      <button class="tab" data-view="board">Tafelbild</button>
-      <button class="tab" data-view="sheet">Arbeitsblatt</button>
-      <button class="tab" data-view="homework">Aufgaben</button>
-      <button class="tab" data-view="text">Text &amp; Export</button>
+    <button class="brand" data-go="home" aria-label="Spickr Startseite">
+      <span class="brand-mark" aria-hidden="true">S</span><span>Spickr</span>
+    </button>
+    <nav class="mainnav" aria-label="Werkzeuge">
+      <button class="navlink" data-go="hs">Handschrift</button>
+      <button class="navlink" data-go="exam">Probeklausuren</button>
+      <button class="navlink" data-go="cards">Karteikarten</button>
     </nav>
     <div id="auth" class="auth"></div>
   </header>
 
+  <nav class="subnav" role="tablist" aria-label="Handschrift">
+    <button class="tab" data-view="fonts"><span class="tab-n">1</span>Schriften</button>
+    <button class="tab" data-view="capture"><span class="tab-n">2</span>Alphabet schreiben</button>
+    <button class="tab" data-view="board"><span class="tab-n">3</span>Tafel &amp; Aufgaben</button>
+    <button class="tab" data-view="sheet"><span class="tab-n">3</span>Arbeitsblatt</button>
+    <button class="tab" data-view="text"><span class="tab-n">4</span>Text &amp; Export</button>
+  </nav>
+
   <main>
+    <!-- Startseite -->
+    <section id="view-home" class="view home">
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow reveal">Für Schule, Hausaufgaben und Klausuren</p>
+          <h1 class="reveal">Schule in deiner Handschrift</h1>
+          <p class="hero-lead reveal">Spickr schreibt Tafelbilder, Hausaufgaben und Arbeitsblätter in deiner eigenen Schrift. Dazu Probeklausuren und Karteikarten aus jedem KI-Chat.</p>
+          <div class="hero-cta reveal">
+            <button id="home-start" class="pill pill-light pill-xl">Jetzt lernen</button>
+            <button class="pill pill-ghost" data-go="hs">Direkt zur Handschrift</button>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="note note-back"></div>
+          <div class="note note-mid"></div>
+          <div class="note note-front">
+            <p class="note-title hand">Satz des Pythagoras</p>
+            <p class="hand write w1">a² + b² = c²</p>
+            <p class="hand write w2">3² + 4² = 9 + 16 = 25</p>
+            <p class="hand write w3">c = √25 = <span class="mark">5 cm</span></p>
+            <svg class="tri" viewBox="0 0 120 80"><path d="M8 72 L112 72 L8 10 Z" /></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="marquee" aria-hidden="true">
+        <div class="marquee-track">
+          <span>Mathe</span><span>Deutsch</span><span>Englisch</span><span>Biologie</span><span>Chemie</span><span>Physik</span><span>Geschichte</span><span>Erdkunde</span><span>Französisch</span><span>Latein</span><span>Informatik</span><span>Politik</span>
+          <span>Mathe</span><span>Deutsch</span><span>Englisch</span><span>Biologie</span><span>Chemie</span><span>Physik</span><span>Geschichte</span><span>Erdkunde</span><span>Französisch</span><span>Latein</span><span>Informatik</span><span>Politik</span>
+        </div>
+      </div>
+
+      <section id="features" class="features">
+        <h2 class="reveal">Alles für Hausaufgaben und Klausuren</h2>
+        <p class="section-lead reveal">Such dir ein Werkzeug aus. Alle arbeiten mit ChatGPT, Claude oder Gemini zusammen.</p>
+        <div class="feature-grid">
+          <button class="feature c-violet reveal" data-go="hs">
+            <span class="feature-art art-hand"><span class="hand">Hallo!</span></span>
+            <span class="feature-name">Handschrift</span>
+            <span class="feature-text">Tafelbilder, Aufgaben und Arbeitsblätter in deiner Schrift, für GoodNotes, Notability und PDF.</span>
+          </button>
+          <button class="feature c-blue reveal" data-go="exam">
+            <span class="feature-art art-exam"><span class="sheet"><i></i><i></i><i></i><b>1+</b></span></span>
+            <span class="feature-name">Probeklausuren</span>
+            <span class="feature-text">Die KI stellt eine Klausur zu deinem Thema. Du löst sie, vergleichst mit der Lösung und siehst deine Note.</span>
+          </button>
+          <button class="feature c-green reveal" data-go="cards">
+            <span class="feature-art art-cards"><span class="fc fc1">?</span><span class="fc fc2">!</span></span>
+            <span class="feature-name">Karteikarten</span>
+            <span class="feature-text">Stapel aus deinem Hefteintrag. Karte umdrehen, „Gewusst“ oder „Nochmal“, gespeichert auf deinem Gerät.</span>
+          </button>
+          <div class="feature c-coral soon reveal">
+            <span class="feature-art art-plan"><span class="cal"><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+            <span class="feature-name">Lernpläne <span class="badge">Bald</span></span>
+            <span class="feature-text">Ein Plan bis zur Klausur, Tag für Tag mit Karteikarten und Übungen.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="how">
+        <h2 class="reveal">So funktioniert’s</h2>
+        <ol class="how-steps">
+          <li class="reveal"><span class="how-n">1</span><b>Prompt kopieren</b><span>Spickr gibt dir einen fertigen Text für die KI.</span></li>
+          <li class="reveal"><span class="how-n">2</span><b>In den KI-Chat einfügen</b><span>Dazu ein Foto vom Heft, der Tafel oder einfach das Thema.</span></li>
+          <li class="reveal"><span class="how-n">3</span><b>Antwort zurück</b><span>Die Antwort der KI hier einfügen. Spickr macht den Rest.</span></li>
+        </ol>
+      </section>
+
+      <section class="faq">
+        <h2 class="reveal">Häufige Fragen</h2>
+        <details class="reveal"><summary>Kostet Spickr etwas?</summary><p>Nein. Probeklausuren und Karteikarten sind frei. Für Exporte in deiner Handschrift hast du mit Anmeldung jeden Tag 3 kostenlose Versuche.</p></details>
+        <details class="reveal"><summary>Welche KI brauche ich?</summary><p>Jede, die Bilder versteht und längere Antworten schreibt: ChatGPT, Claude oder Gemini. Die kostenlosen Versionen reichen meistens.</p></details>
+        <details class="reveal"><summary>Wo liegen meine Karteikarten und Klausuren?</summary><p>Im Speicher deines Browsers auf diesem Gerät. Über „Herunterladen“ sicherst du sie als Datei und lädst sie auf einem anderen Gerät wieder hoch.</p></details>
+        <details class="reveal"><summary>Wie kommt meine Handschrift in die App?</summary><p>Du schreibst das Alphabet einmal mit dem Apple Pencil oder druckst eine Vorlage aus GoodNotes oder Notability nach. Danach setzt Spickr jeden Text in deiner Schrift.</p></details>
+      </section>
+    </section>
+
     <!-- Schriften -->
     <section id="view-fonts" class="view">
       <div class="panel">
@@ -135,40 +221,97 @@
       </div>
     </section>
 
-    <!-- Tafelbild per KI -->
+    <!-- Tafelbild oder Aufgaben per KI -->
     <section id="view-board" class="view">
-      <div class="panel">
-        <h2>Tafelbild in Handschrift</h2>
-        <p class="muted">Eine KI liest Fotos oder Screenshots von Tafel, Whiteboard oder Beamer und schreibt eine Datei. Die App setzt daraus Seiten in deiner Handschrift, mit Unterstreichungen, Markierungen, Kästen, Tabellen und Skizzen.</p>
-        <ol class="muted steps">
-          <li>Prompt kopieren und in einen neuen Chat mit einer KI einfügen (ChatGPT, Claude, Gemini).</li>
-          <li>Ein oder mehrere Bilder in denselben Chat schicken. Die KI entscheidet, ob daraus eine Seite, eine Doppelseite oder mehr wird.</li>
-          <li>Die Antwort der KI (den JSON-Block oder die Datei tafelbild.json) hier einfügen oder laden.</li>
-          <li>„Seiten erzeugen“ tippen. Danach kannst du unter „Text &amp; Export“ nachbearbeiten und exportieren.</li>
-        </ol>
-        <div class="row">
-          <button id="ki-copy" class="primary">Prompt kopieren</button>
-          <button id="ki-share">Prompt als Datei</button>
+      <div id="board-choose" class="panel chooser-panel">
+        <h2>Was willst du aufschreiben?</h2>
+        <p class="muted">Wähl, was auf deinem Foto ist. Spickr gibt dir danach den passenden Prompt für die KI.</p>
+        <div class="chooser">
+          <button class="choice c-violet" data-mode="tafel">
+            <span class="choice-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48"><rect x="5" y="8" width="38" height="26" rx="3"/><path d="M12 18h14M12 25h22M24 34v7M16 41h16"/></svg>
+            </span>
+            <b>Tafelbild</b>
+            <span>Tafel, Whiteboard oder Beamer abschreiben. Spickr übernimmt Text, Kästen, Tabellen und Skizzen.</span>
+          </button>
+          <button class="choice c-blue" data-mode="aufgabe">
+            <span class="choice-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48"><path d="M10 6h22l8 8v28H10z"/><path d="M17 20h16M17 27h16M17 34h9"/><path d="m28 33 3 3 6-7"/></svg>
+            </span>
+            <b>Aufgabe lösen</b>
+            <span>Buchaufgaben, Textaufgaben oder abgetippte Fragen. Die KI löst sie mit Rechenweg wie im Heft.</span>
+          </button>
         </div>
-        <details class="prompt-box">
-          <summary>Prompt ansehen</summary>
-          <pre id="ki-prompt"></pre>
-        </details>
+        <p class="muted small">Hast du ein ausgedrucktes Blatt, auf das die Antworten direkt drauf sollen? Dann nimm <button class="linklike" data-view-go="sheet">Arbeitsblatt</button>.</p>
       </div>
-      <div class="panel">
-        <h2>Antwort der KI</h2>
-        <textarea id="ki-json" rows="12" spellcheck="false" placeholder="Hier die Antwort der KI einfügen. Begleittext und ```json stören nicht."></textarea>
-        <div class="row">
-          <button id="ki-paste">Aus Zwischenablage einfügen</button>
-          <label class="button">Datei laden
-            <input id="ki-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
-          </label>
-          <button id="ki-example">Beispiel laden</button>
+
+      <div id="mode-head" class="mode-head" hidden>
+        <span id="mode-label" class="mode-chip"></span>
+        <button id="mode-change" class="linklike">Anderes wählen</button>
+      </div>
+
+      <div id="mode-tafel" hidden>
+        <div class="panel">
+          <h2>Tafelbild in Handschrift</h2>
+          <ol class="steps big-steps">
+            <li><b>Prompt kopieren</b> und in einen neuen Chat mit ChatGPT, Claude oder Gemini einfügen.</li>
+            <li><b>Fotos schicken:</b> Tafel, Whiteboard oder Beamer. Die KI entscheidet, wie viele Seiten es werden.</li>
+            <li><b>Antwort einfügen</b> und „Seiten erzeugen“ tippen.</li>
+          </ol>
+          <div class="row">
+            <button id="ki-copy" class="primary">Prompt kopieren</button>
+            <button id="ki-share">Prompt als Datei</button>
+          </div>
+          <details class="prompt-box">
+            <summary>Prompt ansehen</summary>
+            <pre id="ki-prompt"></pre>
+          </details>
         </div>
-        <div class="row">
-          <button id="ki-go" class="primary">Seiten erzeugen</button>
+        <div class="panel">
+          <h2>Antwort der KI</h2>
+          <textarea id="ki-json" rows="10" spellcheck="false" placeholder="Hier die Antwort der KI einfügen. Begleittext und ```json stören nicht."></textarea>
+          <div class="row">
+            <button id="ki-paste">Aus Zwischenablage einfügen</button>
+            <label class="button">Datei laden
+              <input id="ki-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+            </label>
+            <button id="ki-example">Beispiel laden</button>
+            <button id="ki-go" class="primary push">Seiten erzeugen</button>
+          </div>
+          <p id="ki-status" class="muted small"></p>
         </div>
-        <p id="ki-status" class="muted small"></p>
+      </div>
+
+      <div id="mode-aufgabe" hidden>
+        <div class="panel">
+          <h2>Aufgaben lösen</h2>
+          <ol class="steps big-steps">
+            <li><b>Prompt kopieren</b> und in einen neuen Chat mit ChatGPT, Claude oder Gemini einfügen.</li>
+            <li><b>Aufgaben schicken:</b> Foto aus dem Buch, Screenshot oder abgetippt. Dazuschreiben, welche Nummern (z. B. „S. 45 Nr. 3a bis c“).</li>
+            <li><b>Antwort einfügen</b> und „Lösung schreiben“ tippen.</li>
+          </ol>
+          <div class="row">
+            <button id="hw-copy" class="primary">Prompt kopieren</button>
+            <button id="hw-share">Prompt als Datei</button>
+          </div>
+          <details class="prompt-box">
+            <summary>Prompt ansehen</summary>
+            <pre id="hw-prompt"></pre>
+          </details>
+        </div>
+        <div class="panel">
+          <h2>Antwort der KI</h2>
+          <textarea id="hw-json" class="ki-json" rows="10" spellcheck="false" placeholder="Hier die Antwort der KI einfügen. Begleittext und ```json stören nicht."></textarea>
+          <div class="row">
+            <button id="hw-paste">Aus Zwischenablage einfügen</button>
+            <label class="button">Datei laden
+              <input id="hw-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+            </label>
+            <button id="hw-example">Beispiel laden</button>
+            <button id="hw-go" class="primary push">Lösung schreiben</button>
+          </div>
+          <p id="hw-status" class="muted small"></p>
+        </div>
       </div>
     </section>
 
@@ -215,58 +358,18 @@
             <input id="ws-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
           </label>
           <button id="ws-example">Beispiel laden</button>
-        </div>
-        <div class="row">
-          <button id="ws-go" class="primary">Blatt ausfüllen</button>
+          <button id="ws-go" class="primary push">Blatt ausfüllen</button>
         </div>
         <p id="ws-status" class="muted small"></p>
       </div>
       <p class="muted small">App-Version <span class="app-version"></span></p>
     </section>
 
-    <!-- Aufgaben per KI -->
-    <section id="view-homework" class="view">
-      <div class="panel">
-        <h2>Aufgaben lösen</h2>
-        <p class="muted">Für Textaufgaben, Aufgaben aus dem Buch und alles, was kein Arbeitsblatt ist. Die KI löst die Aufgaben und schreibt die Lösung wie im Schulheft auf: Überschrift mit Seite und Nummer, Rechenweg Zeile für Zeile, echte Brüche, Antwortsatz, bei Bedarf Skizzen und Tabellen. Die App setzt alles in deiner Handschrift auf Heftpapier.</p>
-        <ol class="muted steps">
-          <li>Prompt kopieren und in einen neuen Chat mit einer KI einfügen (ChatGPT, Claude, Gemini).</li>
-          <li>Die Aufgaben schicken: Foto aus dem Buch, Screenshot oder abgetippt. Dazuschreiben, welche Nummern (z. B. „S. 45 Nr. 3a bis c“).</li>
-          <li>Die Antwort der KI hier einfügen und „Lösung schreiben“ tippen.</li>
-        </ol>
-        <div class="row">
-          <button id="hw-copy" class="primary">Prompt kopieren</button>
-          <button id="hw-share">Prompt als Datei</button>
-        </div>
-        <details class="prompt-box">
-          <summary>Prompt ansehen</summary>
-          <pre id="hw-prompt"></pre>
-        </details>
-      </div>
-      <div class="panel">
-        <h2>Antwort der KI</h2>
-        <textarea id="hw-json" class="ki-json" rows="10" spellcheck="false" placeholder="Hier die Antwort der KI einfügen. Begleittext und ```json stören nicht."></textarea>
-        <div class="row">
-          <button id="hw-paste">Aus Zwischenablage einfügen</button>
-          <label class="button">Datei laden
-            <input id="hw-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
-          </label>
-          <button id="hw-example">Beispiel laden</button>
-        </div>
-        <div class="row">
-          <button id="hw-go" class="primary">Lösung schreiben</button>
-        </div>
-        <p id="hw-status" class="muted small"></p>
-      </div>
-    </section>
-
     <!-- Text & Export -->
     <section id="view-text" class="view">
       <div class="text-layout">
         <aside class="panel controls">
-          <label>Schrift
-            <select id="t-font"></select>
-          </label>
+          <h3 class="ctrl-title">Was soll geschrieben werden?</h3>
           <label>Inhalt
             <select id="t-source">
               <option value="text">Eingetippter Text</option>
@@ -276,42 +379,13 @@
             </select>
           </label>
           <label id="t-text-wrap">Text
-            <textarea id="t-text" rows="7"></textarea>
+            <textarea id="t-text" rows="6"></textarea>
           </label>
           <p id="t-ki-info" class="muted small" hidden></p>
-          <label id="t-format-wrap">Seitenformat
-            <select id="t-format">
-              <option value="goodnotes">GoodNotes-Standard</option>
-              <option value="a4">A4</option>
-              <option value="letter">US Letter</option>
-            </select>
-          </label>
-          <label id="t-orient-wrap">Ausrichtung
-            <select id="t-orient">
-              <option value="hoch">Hochformat</option>
-              <option value="quer">Querformat</option>
-            </select>
-          </label>
-          <label>Schriftgröße <span id="v-size"></span>
-            <input type="range" id="t-size" min="10" max="72" step="1">
-          </label>
-          <label>Zeilenabstand <span id="v-lh"></span>
-            <input type="range" id="t-lh" min="1.1" max="3" step="0.05">
-          </label>
-          <label>Buchstabenabstand <span id="v-ls"></span>
-            <input type="range" id="t-ls" min="-0.1" max="0.3" step="0.01">
-          </label>
-          <label>Wortabstand <span id="v-ws"></span>
-            <input type="range" id="t-ws" min="0.2" max="1" step="0.02">
-          </label>
-          <label>Variation <span id="v-var"></span>
-            <input type="range" id="t-var" min="0" max="1" step="0.05">
-          </label>
-          <label>Stiftdicke <span id="v-pen"></span>
-            <input type="range" id="t-pen" min="0.4" max="2.5" step="0.05">
+          <label>Schrift
+            <select id="t-font"></select>
           </label>
           <div class="row">
-            <label class="inline">Farbe <input type="color" id="t-color"></label>
             <label class="inline" id="t-paper-wrap">Papier
               <select id="t-paper">
                 <option value="blank">Blanko</option>
@@ -319,36 +393,74 @@
                 <option value="grid">Kariert</option>
               </select>
             </label>
+            <label class="inline">Farbe <input type="color" id="t-color"></label>
           </div>
-          <label>Linienbreite <span id="v-linew"></span>
-            <input type="range" id="t-linew" min="0.25" max="2" step="0.05">
-          </label>
-          <label>Kästchengröße <span id="v-grid"></span>
-            <input type="range" id="t-grid" min="3" max="15" step="0.5">
+          <label>Schriftgröße <span id="v-size"></span>
+            <input type="range" id="t-size" min="10" max="72" step="1">
           </label>
           <div class="row">
-            <label class="inline">Linienfarbe
+            <button id="t-shuffle">Neu würfeln</button>
+            <button id="t-generate" class="primary">Erzeugen</button>
+          </div>
+          <p id="t-warn" class="warn" hidden></p>
+
+          <details class="more">
+            <summary>Feinheiten</summary>
+            <label id="t-format-wrap">Seitenformat
+              <select id="t-format">
+                <option value="goodnotes">GoodNotes-Standard</option>
+                <option value="a4">A4</option>
+                <option value="letter">US Letter</option>
+              </select>
+            </label>
+            <label id="t-orient-wrap">Ausrichtung
+              <select id="t-orient">
+                <option value="hoch">Hochformat</option>
+                <option value="quer">Querformat</option>
+              </select>
+            </label>
+            <label>Zeilenabstand <span id="v-lh"></span>
+              <input type="range" id="t-lh" min="1.1" max="3" step="0.05">
+            </label>
+            <label>Buchstabenabstand <span id="v-ls"></span>
+              <input type="range" id="t-ls" min="-0.1" max="0.3" step="0.01">
+            </label>
+            <label>Wortabstand <span id="v-ws"></span>
+              <input type="range" id="t-ws" min="0.2" max="1" step="0.02">
+            </label>
+            <label>Variation <span id="v-var"></span>
+              <input type="range" id="t-var" min="0" max="1" step="0.05">
+            </label>
+            <label>Stiftdicke <span id="v-pen"></span>
+              <input type="range" id="t-pen" min="0.4" max="2.5" step="0.05">
+            </label>
+            <label>Linienbreite <span id="v-linew"></span>
+              <input type="range" id="t-linew" min="0.25" max="2" step="0.05">
+            </label>
+            <label>Kästchengröße <span id="v-grid"></span>
+              <input type="range" id="t-grid" min="3" max="15" step="0.5">
+            </label>
+            <label>Linienfarbe
               <select id="t-linecolor">
                 <option value="blue">Blau (Notability)</option>
                 <option value="gray">Grau (GoodNotes)</option>
                 <option value="black">Schwarz</option>
               </select>
             </label>
+          </details>
+
+          <div class="export-box">
+            <h3>Exportieren</h3>
+            <div class="export-grid">
+              <button id="ex-goodnotes" class="primary">GoodNotes</button>
+              <button id="ex-notability" class="primary">Notability</button>
+            </div>
+            <div class="export-grid">
+              <button id="ex-pdf-ink">PDF mit Strichen</button>
+              <button id="ex-pdf">PDF (flach)</button>
+            </div>
+            <p class="muted small">GoodNotes und Notability bekommen echte Stiftstriche, die du dort radieren und verschieben kannst. „PDF (flach)“ brennt die Schrift fest ein.</p>
           </div>
-          <div class="row">
-            <button id="t-shuffle">Neu würfeln</button>
-            <button id="t-generate" class="primary">Erzeugen</button>
-          </div>
-          <p id="t-warn" class="warn" hidden></p>
-          <hr>
-          <h3>Export</h3>
-          <div class="col">
-            <button id="ex-goodnotes" class="primary">GoodNotes 6 (.goodnotes)</button>
-            <button id="ex-notability" class="primary">Notability (.note)</button>
-            <button id="ex-pdf-ink">PDF mit Freihand-Strichen</button>
-            <button id="ex-pdf">PDF (flach)</button>
-          </div>
-          <p class="muted small">Die .goodnotes- und .note-Dateien enthalten echte Stiftstriche, die du in der App radieren und verschieben kannst. Beide Formate sind nachgebaut und noch nicht auf dem iPad getestet. „PDF mit Freihand-Strichen“ legt jedes Wort als PDF-Anmerkung ab, „PDF (flach)“ brennt die Schrift fest ein.</p>
         </aside>
         <div class="pages-wrap">
           <div class="toolbar">
@@ -365,6 +477,218 @@
         </div>
       </div>
     </section>
+
+    <!-- Probeklausuren -->
+    <section id="view-exam" class="view tool-view">
+      <div class="tool-hero c-blue">
+        <div>
+          <p class="eyebrow">Probeklausuren</p>
+          <h1>Übe die Klausur, bevor sie kommt</h1>
+          <p>Die KI stellt dir eine Klausur zu deinem Thema. Du löst sie hier, vergleichst mit der Musterlösung und bekommst eine Note.</p>
+        </div>
+      </div>
+
+      <div id="exam-setup">
+        <div class="two-col">
+          <div class="panel">
+            <h2><span class="step-n">1</span>Klausur beschreiben</h2>
+            <div class="form-grid">
+              <label>Fach
+                <input id="ex-fach" type="text" list="faecher" placeholder="z. B. Mathe">
+              </label>
+              <label>Klasse
+                <select id="ex-klasse"></select>
+              </label>
+              <label>Dauer
+                <select id="ex-dauer">
+                  <option value="20">20 Minuten</option>
+                  <option value="45" selected>45 Minuten</option>
+                  <option value="90">90 Minuten</option>
+                </select>
+              </label>
+              <label>Schwierigkeit
+                <select id="ex-level">
+                  <option value="leicht">Leicht</option>
+                  <option value="mittel" selected>Mittel</option>
+                  <option value="schwer">Schwer</option>
+                </select>
+              </label>
+              <label class="span2">Was kommt dran?
+                <textarea id="ex-thema" rows="3" placeholder="z. B. Lineare Funktionen, Steigung, Schnittpunkte mit den Achsen"></textarea>
+              </label>
+            </div>
+            <div class="row">
+              <button id="ex-copy" class="primary">Prompt kopieren</button>
+              <button id="ex-share">Prompt als Datei</button>
+            </div>
+            <p class="muted small">Tipp: Schick der KI zusätzlich Fotos deiner Hefteinträge oder der Buchseiten. Dann passt die Klausur genau zu eurem Unterricht.</p>
+            <details class="prompt-box">
+              <summary>Prompt ansehen</summary>
+              <pre id="ex-prompt"></pre>
+            </details>
+          </div>
+          <div class="panel">
+            <h2><span class="step-n">2</span>Antwort der KI</h2>
+            <textarea id="ex-json" class="ki-json" rows="9" spellcheck="false" placeholder="Hier die Antwort der KI einfügen. Begleittext und ```json stören nicht."></textarea>
+            <div class="row">
+              <button id="ex-paste">Einfügen</button>
+              <label class="button">Datei laden
+                <input id="ex-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+              </label>
+              <button id="ex-example">Beispiel</button>
+              <button id="ex-go" class="primary push">Klausur starten</button>
+            </div>
+            <p id="ex-status" class="muted small"></p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Deine Probeklausuren</h2>
+            <label class="button small-btn">Datei importieren
+              <input id="ex-import" type="file" accept=".json,application/json" hidden>
+            </label>
+          </div>
+          <div id="exam-list" class="item-grid"></div>
+        </div>
+      </div>
+
+      <div id="exam-run" hidden>
+        <div class="exam-bar">
+          <button id="exr-back">← Übersicht</button>
+          <div class="exam-timer" id="exr-timer" title="Restzeit">45:00</div>
+          <button id="exr-timer-btn">Zeit starten</button>
+          <button id="exr-print">Drucken</button>
+          <button id="exr-submit" class="primary">Abgeben</button>
+        </div>
+        <article class="exam-paper">
+          <header class="exam-head">
+            <div>
+              <p class="exam-meta" id="exr-meta"></p>
+              <h2 id="exr-title"></h2>
+            </div>
+            <div class="exam-score" id="exr-score" hidden></div>
+          </header>
+          <p id="exr-hint" class="exam-hint"></p>
+          <div id="exr-tasks"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Karteikarten -->
+    <section id="view-cards" class="view tool-view">
+      <div class="tool-hero c-green">
+        <div>
+          <p class="eyebrow">Karteikarten</p>
+          <h1>Lern mit Karten, die zu deinem Heft passen</h1>
+          <p>Die KI macht aus deinem Hefteintrag oder Thema einen Stapel. Du lernst hier, Spickr merkt sich, was du schon kannst.</p>
+        </div>
+      </div>
+
+      <div id="cards-setup">
+        <div class="two-col">
+          <div class="panel">
+            <h2><span class="step-n">1</span>Stapel beschreiben</h2>
+            <div class="form-grid">
+              <label>Fach
+                <input id="cd-fach" type="text" list="faecher" placeholder="z. B. Biologie">
+              </label>
+              <label>Anzahl Karten
+                <select id="cd-anzahl">
+                  <option value="10">10</option>
+                  <option value="20" selected>20</option>
+                  <option value="30">30</option>
+                  <option value="50">50</option>
+                </select>
+              </label>
+              <label class="span2">Thema
+                <textarea id="cd-thema" rows="3" placeholder="z. B. Zellorganellen und ihre Aufgaben"></textarea>
+              </label>
+            </div>
+            <div class="row">
+              <button id="cd-copy" class="primary">Prompt kopieren</button>
+              <button id="cd-share">Prompt als Datei</button>
+            </div>
+            <p class="muted small">Tipp: Schick der KI ein Foto deines Hefteintrags. Dann fragen die Karten genau das ab, was ihr gemacht habt.</p>
+            <details class="prompt-box">
+              <summary>Prompt ansehen</summary>
+              <pre id="cd-prompt"></pre>
+            </details>
+          </div>
+          <div class="panel">
+            <h2><span class="step-n">2</span>Antwort der KI</h2>
+            <textarea id="cd-json" class="ki-json" rows="9" spellcheck="false" placeholder="Hier die Antwort der KI einfügen. Begleittext und ```json stören nicht."></textarea>
+            <div class="row">
+              <button id="cd-paste">Einfügen</button>
+              <label class="button">Datei laden
+                <input id="cd-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+              </label>
+              <button id="cd-example">Beispiel</button>
+              <button id="cd-go" class="primary push">Stapel speichern</button>
+            </div>
+            <p id="cd-status" class="muted small"></p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Deine Stapel</h2>
+            <div class="row tight">
+              <button id="cd-new" class="small-btn">Leeren Stapel anlegen</button>
+              <label class="button small-btn">Datei importieren
+                <input id="cd-import" type="file" accept=".json,application/json" hidden>
+              </label>
+            </div>
+          </div>
+          <p class="muted small">Gespeichert in diesem Browser. Mit „Herunterladen“ sicherst du einen Stapel als Datei.</p>
+          <div id="deck-list" class="item-grid"></div>
+        </div>
+      </div>
+
+      <div id="cards-learn" hidden>
+        <div class="exam-bar">
+          <button id="cl-back">← Stapel</button>
+          <div class="learn-progress"><div id="cl-bar"></div></div>
+          <span id="cl-count" class="muted small"></span>
+        </div>
+        <h2 id="cl-title" class="learn-title"></h2>
+        <div class="flip-wrap">
+          <button id="cl-card" class="flip" aria-live="polite">
+            <span class="flip-inner">
+              <span class="flip-face flip-front"><small>Frage</small><span id="cl-front"></span></span>
+              <span class="flip-face flip-back"><small>Antwort</small><span id="cl-back-text"></span></span>
+            </span>
+          </button>
+        </div>
+        <p class="muted small center">Tippe auf die Karte oder drück die Leertaste zum Umdrehen.</p>
+        <div class="row center learn-actions">
+          <button id="cl-again" class="pill pill-coral">Nochmal</button>
+          <button id="cl-know" class="pill pill-green">Gewusst</button>
+        </div>
+        <div id="cl-done" class="panel center" hidden>
+          <h2>Geschafft!</h2>
+          <p id="cl-done-text" class="muted"></p>
+          <div class="row center">
+            <button id="cl-restart" class="primary">Nochmal alle</button>
+            <button id="cl-wrong">Nur die falschen</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="cards-edit" hidden>
+        <div class="exam-bar">
+          <button id="ce-back">← Stapel</button>
+          <input id="ce-title" class="title-input" type="text" aria-label="Name des Stapels">
+          <button id="ce-add">Karte hinzufügen</button>
+          <button id="ce-save" class="primary">Fertig</button>
+        </div>
+        <div id="ce-list" class="edit-list"></div>
+      </div>
+    </section>
+
+    <datalist id="faecher">
+      <option value="Mathe"><option value="Deutsch"><option value="Englisch"><option value="Biologie"><option value="Chemie"><option value="Physik"><option value="Geschichte"><option value="Erdkunde"><option value="Französisch"><option value="Latein"><option value="Spanisch"><option value="Informatik"><option value="Politik"><option value="Wirtschaft"><option value="Religion"><option value="Ethik">
+    </datalist>
   </main>
 
   <footer class="site-footer small">

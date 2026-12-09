@@ -16,6 +16,8 @@ Live-Version: https://iamioo.github.io/handschrift/
 6. Arbeitsblätter per KI: Unter „Arbeitsblatt“ lädst du Fotos, Screenshots oder eine PDF eines Arbeitsblatts. Du kopierst den Prompt in einen KI-Chat und schickst dieselben Seiten hinterher. Die KI löst die Aufgaben und antwortet mit einer JSON-Datei, die sagt, was wohin kommt: Text auf Linien und in Lücken, Kreuze in Kästchen, Kreise um Antworten, Verbindungslinien, Unterstreichungen, Markierungen und Skizzen bis hin zu Graphen. Die App legt das Blatt als Hintergrund unter die Seite und schreibt alles in deiner Handschrift darauf. Das Blatt landet in allen Exporten. PDFs liest die App mit pdf.js (liegt in `js/vendor/pdfjs`, Apache-2.0-Lizenz).
 7. Aufgaben per KI: Unter „Aufgaben“ gibt es einen Prompt für Textaufgaben, Buchaufgaben und alles, was kein Arbeitsblatt ist. Die KI löst die Aufgaben und schreibt sie wie im Schulheft auf, mit Überschrift, Rechenweg, Antwortsatz und Skizzen. Die App setzt das auf liniertes oder kariertes Papier.
 8. Mathe im Text: Brüche schreibt die App mit Zähler, Bruchstrich und Nenner (`\\frac{3}{4}`, auch ½ oder ¾). Wurzeln mit Strich (`\\sqrt{x}`), Hochzahlen (`x^{n+1}`) und Indizes (`x_{1}`) gehen ebenfalls. Gängige LaTeX-Befehle wie `\\cdot`, `\\le` oder `\\pi` wandelt sie in Zeichen um. Eine Zeile mit Bruch belegt zwei Heftzeilen.
+10. Probeklausuren per KI: Fach, Klasse, Dauer, Schwierigkeit und Thema eintragen, Prompt kopieren und in einen KI-Chat einfügen. Die KI antwortet mit einer Klausur als JSON (offene Aufgaben, Auswahl, Mehrfachauswahl, wahr oder falsch, Teilaufgaben). Spickr zeigt sie zum Lösen mit Timer an, bewertet Auswahlaufgaben selbst und zeigt bei offenen Aufgaben Musterlösung und Erwartungshorizont zum Selbstbewerten. Am Ende steht eine Note.
+11. Karteikarten per KI: Der Prompt liefert einen Stapel als JSON. Spickr zeigt die Karten zum Umdrehen, „Gewusst“ schiebt eine Karte ein Fach weiter, „Nochmal“ legt sie ans Ende der Runde. Stapel lassen sich bearbeiten und als `.karteikarten.json` herunterladen. Klausuren und Stapel liegen im Browser-Speicher des Geräts.
 9. Mehrere Schriften: Du kannst beliebig viele Schriften anlegen, umbenennen, als `.handschrift.json` herunterladen und wieder importieren.
 4. Text setzen: Schriftgröße, Zeilen-, Buchstaben- und Wortabstand, Stärke der Variation, Stiftdicke, Farbe und Papier (blanko, liniert, kariert) sind einstellbar. „Neu würfeln“ mischt die Varianten neu.
 5. Nachbearbeiten: Auf den erzeugten Seiten kannst du radieren, mit dem Stift ergänzen und Wörter mit der Auswahl verschieben.
@@ -74,6 +76,9 @@ Die Seitendateien liegen in `public/`, Pfade mit `js/` in der Tabelle liegen dor
 | `js/testfont.js` | Eingebaute Testschrift |
 | `js/store.js` | Speichern, Import und Export der Schriften |
 | `js/app.js` | Oberfläche und Ablauf |
+| `js/home.js` | Startseite: Einblenden beim Scrollen, „Jetzt lernen“ |
+| `js/lernen.js` | Probeklausuren und Karteikarten: Prompts, JSON einlesen, Lösen, Bewerten, Lernen, lokal speichern |
+| `fonts/` | Archivo, Figtree und Caveat als lokale Dateien (SIL Open Font License) |
 
 Buchstaben werden als Vektorstriche in em-Einheiten gespeichert (Grundlinie bei y = 0). Dadurch bleibt die Schrift in jeder Größe scharf.
 
